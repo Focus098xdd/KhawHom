@@ -1,0 +1,18 @@
+{
+  "tools": [
+    {
+      "name": "roll",
+      "description": "ทอยลูกเต๋า คืนผลแต่ละลูกและผลรวม",
+      "command": ["node", "roll.mjs"],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "sides": { "type": "integer", "minimum": 2, "maximum": 1000 }
+        },
+        "required": ["count", "sides"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

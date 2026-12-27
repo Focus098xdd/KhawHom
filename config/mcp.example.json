@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "enabled": false,
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:\\KhaoHomData"]
+    },
+    "example-http": {
+      "enabled": false,
+      "url": "https://example.com/mcp",
+      "headers": { "Authorization": "Bearer ${EXAMPLE_MCP_TOKEN}" }
+    }
+  }
+}

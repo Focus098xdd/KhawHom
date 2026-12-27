@@ -1,0 +1,27 @@
+{
+  "name": "khaohom-desktop",
+  "version": "0.1.0",
+  "description": "ข้าวหอม (KhaoHom) - Thai voice assistant for Windows 11",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "smoke": "node scripts/smoke-launch.js",
+    "briefing:dry": "node scripts/briefing-dry.js"
+  },
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ajv": "^8.17.1",
+    "discord.js": "^14.29.0",
+    "msedge-tts": "^2.1.1",
+    "opusscript": "^0.0.8",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

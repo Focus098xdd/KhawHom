@@ -1,0 +1,9 @@
+{
+  "bindings": [
+    { "action": "summon", "listen": true, "trigger": { "type": "double-tap", "key": "MediaPlayPause", "windowMs": 450, "bounceMs": 40 } },
+    { "action": "summon", "listen": true, "trigger": { "type": "hotkey", "accelerator": "Control+Alt+Space" } },
+    { "action": "push-to-talk", "trigger": { "type": "hold", "key": "CtrlRight", "holdMs": 250 } },
+    { "action": "toggle-hands-free", "trigger": { "type": "hotkey", "accelerator": "Control+Alt+H" } },
+    { "action": "stop", "trigger": { "type": "hotkey", "accelerator": "Control+Alt+S" } }
+  ]
+}

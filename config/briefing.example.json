@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "guild_id": "",
+  "voice_channel_id": "",
+  "text_channel_id": "",
+  "allowed_user_ids": [],
+  "schedule": { "enabled": false, "time": "08:00", "days": [1, 2, 3, 4, 5] },
+  "market_symbols": ["^SET.BK", "^GSPC", "^IXIC", "BTC-USD", "GC=F", "THB=X"],
+  "news": { "topics": ["ตลาดหุ้น"], "limit": 6 },
+  "tools": [],
+  "include_ledger": false,
+  "include_notes": false,
+  "max_seconds": 300
+}
