@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How KhawHom fits together</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #0b0b0b;
+      --color-ink: #f1f1f1;
+      --color-muted: #9a9a9a;
+      --color-accent: #ffffff;
+      --font-sans: 'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif;
+      --font-serif: 'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 960px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · server, Windows and Android</p>
+    <h1>How KhawHom fits together</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+        <title id="architecture-title">How KhawHom fits together</title>
+        <desc id="architecture-desc">The Windows and Android apps connect to one server, which hands text to the assistant or starts a briefing and keeps all data; only models, tools and briefing reach outside services.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#9a9a9a"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#ffffff"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#f1f1f1"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#0b0b0b"/>
+
+        <path d="M376,64 H424 Q432,64 432,72 V152" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)" marker-start="url(#arrow-link)"/>
+<path d="M584,64 H536 Q528,64 528,72 V152" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)" marker-start="url(#arrow-link)"/>
+<path d="M376,184 H176 Q168,184 168,192 V288" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M480,216 V288" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M584,184 H784 Q792,184 792,192 V288" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M272,320 H376" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M688,320 H584" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M132,352 V440" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M204,352 V388 Q204,396 212,396 H424 Q432,396 432,404 V440" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M376,472 H272" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<path d="M528,352 V388 Q528,396 536,396 H748 Q756,396 756,404 V440" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M584,472 H688" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M828,352 V440" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="370" y="119" width="58" height="12" fill="#0b0b0b"/><text x="424" y="127" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">TAILSCALE</text>
+<rect x="532" y="119" width="58" height="12" fill="#0b0b0b"/><text x="536" y="127" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">TAILSCALE</text>
+<rect x="243" y="166" width="58" height="12" fill="#0b0b0b"/><text x="272" y="174" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">SEND TEXT</text>
+<rect x="488" y="247" width="63" height="12" fill="#0b0b0b"/><text x="492" y="255" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">TRANSCRIBE</text>
+<rect x="654" y="166" width="68" height="12" fill="#0b0b0b"/><text x="688" y="174" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">START BRIEF</text>
+<rect x="290" y="302" width="68" height="12" fill="#0b0b0b"/><text x="324" y="310" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">CHAT, SPEAK</text>
+<rect x="599" y="302" width="74" height="12" fill="#0b0b0b"/><text x="636" y="310" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">WRITE, SPEAK</text>
+<rect x="72" y="392" width="52" height="12" fill="#0b0b0b"/><text x="120" y="400" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">REMEMBER</text>
+<rect x="292" y="378" width="52" height="12" fill="#0b0b0b"/><text x="318" y="386" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">RUN TOOL</text>
+<rect x="303.5" y="454" width="41" height="12" fill="#0b0b0b"/><text x="324" y="462" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">LEDGER</text>
+<rect x="608" y="378" width="68" height="12" fill="#0b0b0b"/><text x="642" y="386" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">AI REQUESTS</text>
+<rect x="607" y="454" width="58" height="12" fill="#0b0b0b"/><text x="636" y="462" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">MCP, NEWS</text>
+<rect x="836" y="392" width="46" height="12" fill="#0b0b0b"/><text x="840" y="400" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start">DISCORD</text>
+<rect x="168" y="32" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="168" y="32" width="208" height="64" rx="6" fill="rgba(154,154,154,0.10)" stroke="#9a9a9a" stroke-width="1"/>
+<text x="272" y="54" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Windows app</text>
+<text x="272" y="70" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">windows/ + ui/</text>
+<text x="272" y="83" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">overlay, media keys, tray</text>
+<rect x="584" y="32" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="584" y="32" width="208" height="64" rx="6" fill="rgba(154,154,154,0.10)" stroke="#9a9a9a" stroke-width="1"/>
+<text x="688" y="54" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Android app</text>
+<text x="688" y="70" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">android/ + ui/</text>
+<text x="688" y="83" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">power button, overlay</text>
+<rect x="376" y="152" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="376" y="152" width="208" height="64" rx="6" fill="rgba(255,255,255,0.12)" stroke="#ffffff" stroke-width="1.2"/>
+<text x="480" y="174" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Server</text>
+<text x="480" y="190" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">app.js · hub.js · devices.js</text>
+<text x="480" y="203" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Docker, pairing, keys</text>
+<rect x="64" y="288" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="64" y="288" width="208" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="168" y="310" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Assistant</text>
+<text x="168" y="326" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">assistant.js</text>
+<text x="168" y="339" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">one turn: think, act, speak</text>
+<rect x="376" y="288" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="376" y="288" width="208" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="480" y="310" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Models and voice</text>
+<text x="480" y="326" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">llm.js · speech.js</text>
+<text x="480" y="339" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">chain.js picks the fallback</text>
+<rect x="688" y="288" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="688" y="288" width="208" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="792" y="310" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Briefing</text>
+<text x="792" y="326" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">briefing.js · discord.js</text>
+<text x="792" y="339" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">daily spoken report</text>
+<rect x="64" y="440" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="64" y="440" width="208" height="64" rx="6" fill="rgba(241,241,241,0.05)" stroke="#9a9a9a" stroke-width="1"/>
+<text x="168" y="462" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Your data</text>
+<text x="168" y="478" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">store.js</text>
+<text x="168" y="491" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">server/data</text>
+<rect x="376" y="440" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="376" y="440" width="208" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="480" y="462" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Tools</text>
+<text x="480" y="478" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">tools.js · skills.js · mcp.js</text>
+<text x="480" y="491" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">asks before deleting</text>
+<rect x="688" y="440" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="688" y="440" width="208" height="64" rx="6" fill="rgba(241,241,241,0.03)" stroke="#9a9a9a" stroke-width="1"/>
+<text x="792" y="462" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">Outside services</text>
+<text x="792" y="478" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Groq · OpenRouter · Edge voice</text>
+<text x="792" y="491" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Discord · MCP servers · news</text>
+<line x1="64" y1="544" x2="896" y2="544" stroke="#2a2a2a" stroke-width="1"/>
+<path d="M64,568 H96" fill="none" stroke="#9a9a9a" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="108" y="571" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace">INSIDE SERVER</text>
+<path d="M240,568 H272" fill="none" stroke="#f1f1f1" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<text x="284" y="571" fill="#9a9a9a" font-size="8" letter-spacing="0.06em" font-family="'Geist Mono', ui-monospace, monospace">OVER THE NETWORK</text>
+
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

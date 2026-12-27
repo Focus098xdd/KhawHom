@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- icon.ico and icon.png are rendered from this. Below 48 px the #grains are left out. -->
+  <rect width="256" height="256" fill="#0b0c0a"/>
+  <g fill="#f2f2ee">
+    <path d="M48 124C48 100 60 86 76 80C82 58 104 44 128 44S174 58 180 80C196 86 208 100 208 124Z"/>
+    <path d="M28 138H228C228 178 204 204 170 211V224H86V211C52 204 28 178 28 138Z"/>
+  </g>
+  <g id="grains" stroke="#0b0c0a" stroke-width="7" stroke-linecap="round">
+    <path d="M104 72l12-7M144 64l12 8M78 104l10-10M118 94h14M160 92l10 10M98 114l12-4M140 110l12 4M184 106l4 10"/>
+  </g>
+</svg>

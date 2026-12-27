@@ -1,0 +1,63 @@
+{
+  "name": "khawhom-windows",
+  "version": "0.2.0",
+  "description": "ข้าวหอม (KhawHom) - the Windows app",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "smoke": "node scripts/smoke-launch.js",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "KhawHom",
+  "author": "Focus098xdd",
+  "build": {
+    "appId": "KhawHom",
+    "npmRebuild": false,
+    "files": [
+      "src",
+      "config/*.example.json",
+      "!node_modules/uiohook-napi/{src,libuiohook}",
+      "!node_modules/uiohook-napi/prebuilds/{darwin,linux}*",
+      "!node_modules/uiohook-napi/prebuilds/win32-arm64"
+    ],
+    "extraResources": [
+      {
+        "from": "../ui",
+        "to": "ui"
+      }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "th"
+    ],
+    "win": {
+      "icon": "src/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "KhawHom-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "KhawHom-Portable-${version}.${ext}"
+    }
+  }
+}

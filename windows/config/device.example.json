@@ -1,0 +1,11 @@
+{
+  "url": "",
+  "voice": {
+    "handsFree": false,
+    "bargeIn": true,
+    "inputDevice": "",
+    "outputDevice": "",
+    "vad": { "marginDb": 12, "minDb": -50, "silenceMs": 900, "bargeInBoostDb": 10 }
+  },
+  "releaseAfterMinutes": 5
+}

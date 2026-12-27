@@ -1,0 +1,27 @@
+{
+  "name": "khawhom-server",
+  "version": "0.2.0",
+  "description": "ข้าวหอม (KhawHom) - the assistant and its data, shared by the Windows and Android apps",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "pair": "node src/pair.js",
+    "test": "node --test \"test/*.test.js\"",
+    "briefing:dry": "node scripts/briefing-dry.js"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ajv": "^8.17.1",
+    "discord.js": "^14.29.0",
+    "mqtt": "^5.18.1",
+    "msedge-tts": "^2.1.1",
+    "opusscript": "^0.0.8",
+    "ws": "^8.18.0"
+  }
+}

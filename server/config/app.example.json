@@ -1,0 +1,42 @@
+{
+  "assistant": {
+    "name": "ข้าวหอม",
+    "userName": "",
+    "style": "เป็นกันเอง ฉลาด กวนนิด ๆ ตอบสั้น ตรงประเด็น ลงท้ายค่ะ/คะ"
+  },
+  "providers": {
+    "groq": { "baseUrl": "https://api.groq.com/openai/v1", "keyName": "GROQ_API_KEY" },
+    "openrouter": { "baseUrl": "https://openrouter.ai/api/v1", "keyName": "OPENROUTER_API_KEY" },
+    "local": { "baseUrl": "http://host.docker.internal:11434/v1", "keyName": null }
+  },
+  "chains": {
+    "chat": [
+      { "provider": "groq", "model": "openai/gpt-oss-120b" },
+      { "provider": "openrouter", "model": "google/gemini-3.5-flash-lite" },
+      { "provider": "mock" }
+    ],
+    "tools": [
+      { "provider": "groq", "model": "openai/gpt-oss-120b" },
+      { "provider": "openrouter", "model": "google/gemini-3.5-flash-lite" },
+      { "provider": "mock" }
+    ],
+    "briefing": [
+      { "provider": "openrouter", "model": "google/gemini-3.5-flash-lite" },
+      { "provider": "groq", "model": "openai/gpt-oss-120b" }
+    ],
+    "stt": [
+      { "provider": "groq", "model": "whisper-large-v3-turbo" },
+      { "provider": "openrouter", "model": "openai/whisper-large-v3-turbo" }
+    ],
+    "tts": [
+      { "provider": "edge", "voice": "th-TH-PremwadeeNeural" },
+      { "provider": "edge", "voice": "th-TH-NiwatNeural" },
+      { "provider": "openrouter", "model": "google/gemini-3.8-flash-lite-tts", "voice": "Kore", "format": "wav" }
+    ]
+  },
+  "retry": { "attempts": 2, "backoffMs": 400, "maxWaitMs": 2000, "cooldownMs": 60000, "timeoutMs": 20000 },
+  "voice": { "language": "th", "speakTyped": false, "rate": 1.05 },
+  "ui": { "showProvider": true },
+  "permissions": {},
+  "disabledSkills": []
+}

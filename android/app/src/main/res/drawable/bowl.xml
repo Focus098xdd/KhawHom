@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- windows/src/icon.svg, with the margin an adaptive icon needs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="460" android:viewportHeight="460">
+    <group android:translateX="102" android:translateY="102">
+        <path android:fillColor="#f2f2ee" android:pathData="M48,124C48,100 60,86 76,80C82,58 104,44 128,44S174,58 180,80C196,86 208,100 208,124Z" />
+        <path android:fillColor="#f2f2ee" android:pathData="M28,138H228C228,178 204,204 170,211V224H86V211C52,204 28,178 28,138Z" />
+        <path android:strokeColor="#16161a" android:strokeLineCap="round" android:strokeWidth="7"
+            android:pathData="M104,72l12,-7M144,64l12,8M78,104l10,-10M118,94h14M160,92l10,10M98,114l12,-4M140,110l12,4M184,106l4,10" />
+    </group>
+</vector>

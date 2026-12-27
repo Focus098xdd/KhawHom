@@ -1,0 +1,20 @@
+/* The inside of one widget. The user's own CSS comes after this and can replace any of it. */
+:host { background: var(--tile, #ffffff1f); box-shadow: var(--tile-rim, var(--rim)); backdrop-filter: var(--tile-blur, blur(14px) saturate(1.8)); display: grid; padding: 12px 14px; align-content: start; gap: 4px; }
+* { box-sizing: border-box; }
+p, dl, dd { margin: 0; }
+.head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+time { font-weight: 400; }
+b { font: 600 28px/1.25 "Segoe UI Variable Display", "Segoe UI", -apple-system, "Plex Thai", sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+small { font-size: 14px; font-weight: 400; color: var(--dim); }
+.stale { opacity: .5; }
+svg.chart { display: block; width: 100%; height: 36px; margin-top: 4px; stroke: var(--accent); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bar { height: 8px; margin-top: 6px; border-radius: 99px; background: #78788052; overflow: hidden; }
+.bar::before { content: ""; display: block; height: 100%; width: calc(var(--percent) * 1%); border-radius: inherit; background: var(--accent); transition: width .5s; }
+dl div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+dl div + div { border-top: 1px solid var(--line); }
+dt { color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dd { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.note { color: var(--dim); font-size: 13px; }
+.problem { color: var(--bad); font-size: 12px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Where things live in KhawHom</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #0b0b0b;
+      --color-ink: #f1f1f1;
+      --color-muted: #9a9a9a;
+      --color-accent: #ffffff;
+      --font-sans: 'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif;
+      --font-serif: 'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    /* The SVG holds its readable width (min-width == the viewBox width, so the
+       type ramp is never silently scaled down). This wrapper lets a narrow
+       screen scroll the diagram instead of the whole page. */
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 960px; display: block; }
+    /* Paper has no scrollbar, so the local scroller would clip instead of
+       scroll. Let the diagram scale down to the sheet: smaller but whole
+       beats sharp but cut off. Must come after the svg rule above - a media
+       query adds no specificity, so a later plain rule would win. */
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Folder tree · server, Windows and Android</p>
+    <h1>Where things live in KhawHom</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="folder-tree-title folder-tree-desc">
+        <title id="folder-tree-title">Where things live in KhawHom</title>
+        <desc id="folder-tree-desc">The project folder splits into windows, server, android, ui and docs, and server splits into config and skills, src, and data.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#9a9a9a"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#ffffff"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto-start-reverse"><polygon points="0 0, 8 3, 0 6" fill="#f1f1f1"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#0b0b0b"/>
+
+        <path d="M480,96 V168" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M480,124 Q480,132 472,132 H120 Q112,132 112,140 V168" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M480,124 Q480,132 472,132 H304 Q296,132 296,140 V168" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M480,124 Q480,132 488,132 H656 Q664,132 664,140 V168" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M480,124 Q480,132 488,132 H840 Q848,132 848,140 V168" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M296,232 V304" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M296,260 Q296,268 288,268 H120 Q112,268 112,276 V304" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<path d="M296,260 Q296,268 304,268 H472 Q480,268 480,276 V304" fill="none" stroke="#9a9a9a" stroke-width="1"/>
+<rect x="376" y="32" width="208" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="376" y="32" width="208" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="480" y="54" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">khdesktop</text>
+<text x="480" y="70" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">README.md</text>
+<text x="480" y="83" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">one repository, three parts</text>
+<rect x="32" y="168" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="32" y="168" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="112" y="190" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">windows</text>
+<text x="112" y="206" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Electron tray app</text>
+<text x="112" y="219" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">overlay, media keys</text>
+<rect x="216" y="168" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="216" y="168" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="296" y="190" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">server</text>
+<text x="296" y="206" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Docker Compose</text>
+<text x="296" y="219" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">all logic and data</text>
+<rect x="400" y="168" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="400" y="168" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="480" y="190" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">android</text>
+<text x="480" y="206" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">Kotlin app</text>
+<text x="480" y="219" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">default assistant overlay</text>
+<rect x="584" y="168" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="584" y="168" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="664" y="190" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">ui</text>
+<text x="664" y="206" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">the screens</text>
+<text x="664" y="219" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">used by both apps</text>
+<rect x="768" y="168" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="768" y="168" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="848" y="190" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">docs</text>
+<text x="848" y="206" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">these diagrams</text>
+<rect x="32" y="304" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="32" y="304" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="112" y="326" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">server/config, skills</text>
+<text x="112" y="342" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">example settings</text>
+<text x="112" y="355" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">3 built-in skills</text>
+<rect x="216" y="304" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="216" y="304" width="160" height="64" rx="6" fill="rgba(255,255,255,0.12)" stroke="#ffffff" stroke-width="1.2"/>
+<text x="296" y="326" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">server/src</text>
+<text x="296" y="342" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">the brain</text>
+<text x="296" y="355" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">start at app.js</text>
+<rect x="400" y="304" width="160" height="64" rx="6" fill="#0b0b0b"/>
+<rect x="400" y="304" width="160" height="64" rx="6" fill="#161616" stroke="#f1f1f1" stroke-width="1"/>
+<text x="480" y="326" fill="#f1f1f1" font-size="12" font-weight="600" font-family="'Segoe UI Variable Text', 'Leelawadee UI', 'Segoe UI', 'Sukhumvit Set', 'Thonburi', system-ui, sans-serif" text-anchor="middle">server/data</text>
+<text x="480" y="342" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">ledger, memory, keys</text>
+<text x="480" y="355" fill="#9a9a9a" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">never in git</text>
+
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

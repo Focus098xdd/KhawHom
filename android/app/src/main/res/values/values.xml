@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ข้าวหอม</string>
+    <string name="saved_to_downloads">บันทึกไว้ใน Downloads แล้ว แต่เครื่องนี้ไม่มีแอปที่เปิดไฟล์นี้ได้</string>
+    <color name="background">#16161a</color>
+    <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+    </style>
+</resources>

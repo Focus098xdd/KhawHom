@@ -1,31 +1,53 @@
-# ข้าวหอม (KhaoHom)
+# ข้าวหอม (KhawHom)
 
-A Thai voice assistant for Windows 11, in the spirit of talking to Grok in a Tesla. Double-tap Play/Pause, speak, and it answers out loud. It keeps your ledger and memory in plain files, uses MCP servers and skills, and can read a daily briefing in a Discord voice channel.
+A Thai voice assistant for Windows and Android, with one server of your own that holds the data. Double-tap Play/Pause on the PC, or hold the power button on the phone, speak, and it answers out loud. It keeps your ledger and memory in plain files, uses MCP servers and skills, and can read a daily briefing in a Discord voice channel.
 
-Electron, plain JavaScript, no build step and no UI framework. Electron's main process is the Node.js orchestrator, so there is no second service to manage.
+| Folder | What it is |
+|---|---|
+| `server/` | The brain: conversations, ledger, memory, keys, widgets, Discord. Runs with Docker Compose |
+| `windows/` | The PC app: overlay, tray, media keys, microphone and speaker |
+| `android/` | The phone and tablet app, which can be the phone's digital assistant |
+| `ui/` | The screens both apps show |
+| `docs/` | Diagrams: [how it fits together](docs/architecture.html), [folders](docs/folder-tree.html) |
 
-## Set up
+## 1. Start the server
 
-Needs Node.js 22.12 or newer.
+On any computer that stays on and has Docker:
 
-```powershell
-cd D:\Projects\khdesktop
-npm install
-npm start
+```sh
+cd server
+docker compose up -d
+docker compose exec server npm run -s pair    # shows an 8-digit pairing code
 ```
 
-1. Open the full window (arrow icon), then **ตั้งค่า > คีย์**, and add `GROQ_API_KEY`, `OPENROUTER_API_KEY` or both. Keys are encrypted with Windows DPAPI. Copying `.env.example` to `.env` works too; the DPAPI value wins.
-2. In **ตั้งค่า > เสียง**, choose your microphone. If the default is a virtual mixer such as Voicemeeter, it may carry no signal at all.
-3. Double-tap Play/Pause and talk.
+A code works once, for 10 minutes. Later codes can also be made in an app that is already paired, under **อุปกรณ์**.
 
-Start hidden in the tray at every logon (run in an administrator PowerShell):
+On Linux, copy `.env.example` to `.env` and set `PUID` and `PGID` if your ids are not 1000. Everything the server knows is in `server/data`: back up that folder. To update, run `docker compose up -d --build`.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\windows\install-startup.ps1 -Start
-powershell -ExecutionPolicy Bypass -File scripts\windows\install-startup.ps1 -Uninstall
-```
+**Tailscale.** Install it on the server computer, the PC and the phone, with the same account. In the app, type the server's Tailscale name or IP, such as `my-server` or `100.64.0.5`; the port is 8787 unless you write another.
 
-## Talking to it
+- The server also answers on your home network, where the connection is not encrypted. Tailscale encrypts its own. To accept Tailscale only, put the server's `tailscale ip -4` in `.env` as `BIND=` and run `docker compose up -d`.
+- For an `https://` address, run `tailscale serve --bg 8787` on the server and type the address it prints.
+- Do not forward the port on your router.
+
+A paired device can see and change everything, including the ledger. If you lose one, remove it under **อุปกรณ์**; it is cut off at once.
+
+## 2. Windows
+
+Download one of these from [Releases](https://github.com/Focus098xdd/KhawHom/releases/latest) (64-bit Windows 11):
+
+| File | Use it when |
+|---|---|
+| `KhawHom-Setup-….exe` | You want it installed, with a Start menu entry and **เปิดพร้อม Windows** (start with Windows) in the tray menu. Needs no administrator rights |
+| `KhawHom-Portable-….exe` | You want to run one file without installing. It unpacks itself each time, so it starts more slowly |
+
+The files are not signed, so Windows SmartScreen may warn about an unknown publisher: **More info > Run anyway**. Both keep their settings in `%APPDATA%\KhawHom`, so a portable copy taken to another PC has to be paired there. To update, quit KhawHom from the tray and run the newer file.
+
+1. Type the server's address and the pairing code.
+2. Under **ตั้งค่า > คีย์**, add `GROQ_API_KEY`, `OPENROUTER_API_KEY` or both. They are stored on the server.
+3. Under **เสียง**, choose this PC's microphone and speaker. A virtual mixer such as Voicemeeter may carry no signal at all.
+
+**Coming from the version without a server:** quit the old one first, and remove its autostart with its own `install-startup.ps1 -Uninstall`. After pairing, **อุปกรณ์ > เลือกโฟลเดอร์เดิม**, pick the old program folder (the one with `config` in it) and press **ย้ายขึ้นเซิร์ฟเวอร์**. The ledger, memory, settings, skills and keys move once; the old files stay as they are. Choose this PC's microphone and shortcuts again.
 
 | Do this | Result |
 |---|---|
@@ -34,43 +56,66 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-startup.ps1 -Un
 | `Ctrl+Alt+H` | Hands-free on or off |
 | `Ctrl+Alt+S` | Stops an answer. In hands-free you can also just talk over it |
 
-Change any of these in **ทางลัด**, which has a safe test area. The hook only listens, so media keys still reach your player: a double tap leaves music as it was. If another app takes the media key first, use "ติดตั้งตัวดักปุ่มใหม่" to get ahead of it, or use the `Ctrl+Alt` combinations, which do not depend on the hook. While an app running as administrator has focus, Windows hides keys from the hook.
+Change these in **ทางลัด**, which has a safe test area. The hook only listens, so media keys still reach your player. If another app takes the media key first, use "ติดตั้งตัวดักปุ่มใหม่", or the `Ctrl+Alt` combinations. While an app running as administrator has focus, Windows hides keys from the hook.
+
+## 3. Android
+
+Android 11 or newer. Download `KhawHom-Android-….apk` from [Releases](https://github.com/Focus098xdd/KhawHom/releases/latest) on the phone, open it, and allow installing from that app.
+
+1. Open KhawHom once, type the address and code, and allow the microphone. Android only lets the overlay use the microphone after that.
+2. Under **อุปกรณ์**, press **เปิดหน้าเลือกผู้ช่วย** and choose ข้าวหอม as the default digital assistant.
+3. Make the power button call the assistant. The setting is usually under **Settings > System > Gestures > Press and hold power button**; on Samsung, look for the side button under **Advanced features**. Swiping up from a bottom corner calls it too, where the phone offers that.
+
+Then hold the power button over any app: a sheet opens and listens. Tap outside it to close, or the arrows to continue the same conversation in the app. A locked phone has to be unlocked first, because the ledger is private. KhawHom never receives what is on your screen.
 
 ## Configuration
 
-Real config files are created from the examples on first run and are ignored by git. A broken file is reported in the app and left untouched. Edit by hand, then restart; or use the app, which validates before saving.
+Files are in `server/data/config`, created from the examples on first run: `app.json` (providers, fallback order, tool permissions), `mcp.json`, `briefing.json` and `widgets.json`. The PC's own microphone, voice and shortcut settings are in `%APPDATA%\KhawHom\config` (`windows/config` when run from source); the phone keeps its own. A broken file is reported and left untouched. Use the apps, which validate before saving, or edit by hand and run `docker compose restart`.
 
-| File | Holds |
-|---|---|
-| `config/app.json` | Data folder, providers, fallback chain per task, voice, tool permissions |
-| `config/shortcuts.json` | Shortcuts: `double-tap`, `hold` or `hotkey` |
-| `config/mcp.json` | MCP servers, stdio or URL. Write secrets as `${NAME}` |
-| `config/briefing.json` | Discord IDs, schedule, symbols, news topics, extra tools |
+Keys saved in the app are in `server/data/secrets.json`, readable only by the server's user but not encrypted, so protect that computer and its backups. Keys in `server/.env` work too; the ones saved in the app win.
 
-**Fallback.** Each task (`chat`, `tools`, `briefing`, `stt`, `tts`) has its own ordered list. `tools` is used for the follow-up after a tool has run. A 429, 5xx, timeout, cut-off stream or invalid tool call is retried, then the next entry takes over and the failed one rests for a while. The line under each answer shows who replied and why. `local` is any OpenAI-compatible server (Ollama's port by default); add it to a chain to use it. `mock` is a canned "I can't connect" reply.
+MCP servers run inside the container, which has Node.js. One that needs programs or files on your PC has to be reached by URL.
 
-**Speech.** Groq has no Thai voice, so speech uses Microsoft Edge's free Read Aloud voices, then OpenRouter. The Edge endpoint is unofficial and can stop working.
+**Fallback.** Each task (`chat`, `tools`, `briefing`, `stt`, `tts`) has its own ordered list. `tools` is used for the follow-up after a tool has run. A 429, 5xx, timeout, cut-off stream or invalid tool call is retried, then the next entry takes over and the failed one rests for a while. If nothing is left and a provider asks for 30 seconds or less, the app waits and tries once more. The line under each answer shows who replied and why. `local` is any OpenAI-compatible model server on the computer that runs Docker (Ollama's port by default); add it to a chain to use it. `mock` is a canned "I can't connect" reply.
+
+**Speech.** Groq has no Thai voice, so speech uses Microsoft Edge's free Read Aloud voices, then OpenRouter. The Edge endpoint is unofficial and can stop working, one voice at a time or all at once. The voice you pick in **เสียง** goes first in the `tts` chain and the rest stay as fallbacks. For any other voice, add its name to that chain in **ตั้งค่า**.
 
 ## Your data
 
-`D:\KhaoHomData` by default; change it in **ตั้งค่า > ข้อมูล**. Existing files are not moved for you.
-
 ```
-finance/ledger.jsonl              one transaction per line
-finance/summary-YYYY-MM.md        rebuilt when that month changes
-preferences/likes.md
-memory/profile.md
-conversations/YYYY-MM-DD.md       daily log
-conversations/frequent-topics.md
+server/data/finance/รายรับรายจ่าย.xlsx     entries, monthly totals and spending by category
+server/data/finance/ledger.jsonl        the original record, one transaction per line
+server/data/finance/wallets.json        wallet names, which one is primary, and the balances you set
+server/data/preferences/likes.md
+server/data/memory/profile.md           facts about you, including what it learned from conversations
+server/data/conversations/YYYY-MM-DD.md daily log
 ```
 
-Adding is immediate. Editing or deleting always asks first, shows exactly what will change, and keeps the previous version as `.bak`. Logs are JSON lines in `%APPDATA%\KhaoHom\logs`, with keys redacted.
+The Excel file is rebuilt after every change, so add and delete entries in the app. **เปิดไฟล์ Excel** gives you the latest copy.
 
-What leaves the PC: your speech, messages, `profile.md` and `likes.md` go to whichever providers are in the chains, and spoken text goes to the speech provider.
+**Wallets.** There are two, cash and bank until you rename them in **การเงิน**. Entries go to the primary wallet unless you name the other one ("จ่ายค่าเน็ต 599 จากธนาคาร"), so it never asks. Set what each holds once, on that page or by saying "ตอนนี้ในธนาคารมีเงิน 5000", and the balance follows the entries added after that. An entry dated before the day you set the balance does not change it. Balances are never part of the Discord briefing. Entries from before there were wallets belong to the first one. Moving money between wallets is not an entry: set both balances again.
+
+Adding is immediate. Editing or deleting always asks first, shows exactly what will change, and keeps the previous version as `.bak`. Logs are JSON lines in `server/data/logs` and, for the PC app, `%APPDATA%\KhawHom\logs`, with keys redacted.
+
+**Learning.** Ten minutes after a conversation ends, or a minute after the app starts, it reads the conversation files it has not read yet and adds lasting facts and preferences to `profile.md` and `likes.md`. It reads only what you said, skips anything that looks like a password or long number, and does not bring back what you deleted. **ความจำ > เรียนรู้ตอนนี้** does it at once.
+
+What leaves your devices: your speech, messages, `profile.md` and `likes.md` go to whichever providers are in the chains, and spoken text goes to the speech provider.
 
 ## Skills
 
-A skill is `skills/<name>/SKILL.md` with a `description`; the assistant reads the rest when it is relevant. Edits load immediately. Describe a new one in **สกิล** or just ask for it; you see the draft before it is saved. For scripts, add `skill.json` as in `skills/dice`: arguments arrive as JSON on stdin. Name Node scripts `.mjs`.
+A skill is `server/data/skills/<name>/SKILL.md` with a `description`; the assistant reads the rest when it is relevant. Edits load immediately. Ask for a new one in the chat, by voice or text: the bundled `skill-creator` skill asks what is missing, writes it, and you approve the text before it is saved. Say what you did not like and it rewrites the skill, keeping the old text as `SKILL.md.bak`. **สกิล** has the same steps with buttons. It writes instructions that use existing tools, not scripts. For scripts, add `skill.json` as in `server/skills/dice`: arguments arrive as JSON on stdin. Name Node scripts `.mjs`. Scripts run inside the server's container, not on your PC.
+
+## Widgets
+
+Live data on top of the overlay and in a column beside the chat in the full window. A widget reads one value, or a short list, from an MQTT topic, from any web address that answers a GET with JSON, or from the Windows PC (CPU, memory, NVIDIA graphics card, disks, network speed, battery, uptime, clock).
+
+- **Ask for one:** "ทำวิดเจ็ตอุณหภูมิกรุงเทพ". You see the address before anything is contacted, and it is saved only if the data really arrives. "เปลี่ยนเป็นกราฟ" changes it, and it can answer questions from the latest values.
+- **Make one:** **วิดเจ็ต > เพิ่มวิดเจ็ต**. **ลองดึงข้อมูล** shows the raw answer, so you can pick the path, such as `current.temperature_2m` or `items.0.price`.
+- **Your own look:** each widget can have its own HTML and CSS, by hand or by asking ("ทำวิดเจ็ต CPU เป็นวงกลม"). Fill in data with `{{value}}`, `{{unit}}`, `{{title}}`, `{{time}}` or any path such as `{{daily.0.high}}`. In CSS, `:host` is the whole card, and `var(--value)` and `var(--percent)` follow the data. Scripts, links, buttons and pictures from the web are removed, and the CSS cannot reach outside its own widget.
+- **MQTT:** set the broker on the same page (`mqtt://`, `mqtts://`, `ws://` or `wss://`), and its password as `MQTT_PASSWORD` in **ตั้งค่า > คีย์**. It only receives, never publishes.
+- **APIs with a key:** save the key in **ตั้งค่า > คีย์** and write `${NAME}` in the header or address. The assistant cannot add a key to a widget, and a key is dropped if it moves the widget to another site.
+
+Widgets are in `server/data/config/widgets.json`. Addresses are read every 60 seconds unless you set another interval (10 seconds at least). The PC is read more often, but only while a KhawHom window is open and the PC is connected. Values and graph history are kept in memory only.
 
 ## Tool permissions
 
@@ -82,27 +127,34 @@ A skill is `skills/<name>/SKILL.md` with a `description`; the assistant reads th
 2. Save its token as `DISCORD_BOT_TOKEN` in **ตั้งค่า > คีย์**.
 3. In **บรีฟ Discord**, enter the three IDs (Developer Mode > right-click > Copy ID) and turn the bot on.
 
-Start it with `/briefing`, on a schedule, from the tray, or by asking. It joins, gathers news and prices, posts a card, reads it aloud, and leaves, including after an error or timeout. If it cannot join, the card is still posted. By default only members with Manage Server can use `/briefing`. Ledger and memory are left out unless you turn them on, because everyone in the channel would hear them.
+Start it with `/briefing`, on a schedule, from the Windows tray, or by asking. It joins, gathers news and prices, posts a card, reads it aloud, and leaves, including after an error or timeout. If it cannot join, the card is still posted. By default only members with Manage Server can use `/briefing`. Ledger and memory are left out unless you turn them on, because everyone in the channel would hear them.
 
-To add an MCP tool, set it to "allow" and list it in `config/briefing.json`: `"tools": [{ "name": "mcp__server__tool", "args": {} }]`.
+To add an MCP tool, set it to "allow" and list it in `server/data/config/briefing.json`: `"tools": [{ "name": "mcp__server__tool", "args": {} }]`.
+
+## Build it yourself
+
+Needs Node.js 22.12 or newer; the phone app needs JDK 21 and the Android SDK (platform 35).
+
+```sh
+cd windows && npm install
+npm start                                # run from source
+npm run dist                             # setup and portable .exe in windows/dist, also from a Mac
+cd ../android && ./gradlew assembleRelease # app/build/outputs/apk/release/app-release.apk
+```
+
+The `.apk` is signed with the building computer's debug key, so a phone accepts updates only from the same computer. When run from source, `windows/scripts/install-startup.ps1` starts it at logon.
 
 ## Tests
 
-```powershell
-npm test                    # unit and integration tests
-npm run smoke               # the real app with a fake model server and a synthetic microphone
-npm run smoke -- --real-mic # the same, but lists each real microphone and its level
-npm run briefing:dry        # today's real news and prices as text, without Discord
+```sh
+cd server && npm install && npm test     # the server
+npm run briefing:dry                     # today's real news and prices as text, without Discord
+cd ../windows && npm install && npm test # the PC app
+npm run smoke                            # the real PC app and server, with a fake model and a synthetic microphone
+npm run smoke -- --exe=<KhawHom.exe>     # the same, on a built app
+npm run smoke -- --real-mic              # the same, but lists each real microphone and its level
 ```
 
-Run the smoke test from the desktop, not over SSH. It takes about 30 seconds, uses temporary data, and taps Play/Pause four times, which leaves music as it was. Screenshots land in `smoke-output/`.
+Run the smoke test from the desktop, not over SSH, and not while the PC is busy. It uses temporary data and taps Play/Pause four times.
 
-## Layout
-
-```
-src/main/      main.js (app, tray, IPC), assistant.js (conversation), chain.js (retry and fallback),
-               llm.js, speech.js, tools.js, skills.js, mcp.js, store.js, briefing.js, discord.js,
-               hook.js and shortcuts.js, config.js, secrets.js
-src/renderer/  app.js, voice.js (microphone and playback), panels.js
-src/shared/    vad.js (silence detection)
-```
+Fonts: IBM Plex Sans Thai (SIL Open Font License). Icons: Google Material Symbols (Apache License 2.0).
