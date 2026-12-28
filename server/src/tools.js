@@ -193,8 +193,8 @@ export function internalTools({ getStore, sources, startBriefing, pages }) {
       run: (a, { signal }) => sources.getMarket(a.symbols, { signal }),
     },
     {
-      name: 'start_discord_briefing', permission: 'allow',
-      description: 'เข้าห้องเสียง Discord ที่ตั้งไว้แล้วอ่านบรีฟประจำวัน ใช้เมื่อผู้ใช้สั่งให้บรีฟใน Discord เท่านั้น',
+      name: 'start_briefing', permission: 'allow',
+      description: 'อ่านบรีฟประจำวัน (ข่าว ตลาด) ให้ฟังในแอป ใช้เมื่อผู้ใช้ขอบรีฟ',
       parameters: params({}),
       run: () => startBriefing(),
     },

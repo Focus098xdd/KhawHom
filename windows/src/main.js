@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -5,11 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, net, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron';
 import { Link, pageUrl, pair } from '../../ui/link.js';
 import { ConfigStore } from './config.js';
+import { DiscordVoice } from './discord.js';
 import { atomicWrite, readText } from './files.js';
 import { HookDaemon } from './hook.js';
 import { adoptDeviceSettings, collectOldData, findOldData } from './legacy.js';
 import { createLogger } from './logger.js';
 import { SYSTEM } from './system.js';
+import { download, installedForMe, swapPortable } from './update.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PROJECT = path.resolve(ROOT, '..');
@@ -123,10 +126,11 @@ async function start() {
     link = new Link({
       url: getDevice().url, token,
       onEvent: (event) => {
+        if (event.type === 'action' && event.action === 'briefing') { runBriefing(); return; }
         if (event.type === 'confirm' && !win?.isVisible()) showWindow('compact', { focus: false });
         emit(event);
       },
-      onStatus: (status, error) => { log.info('server', { status, error }); tellVisible(); emit({ type: 'connection', status, error }); },
+      onStatus: (status, error) => { log.info('server', { status, error }); tellVisible(); if (status === 'on') { discord.wake(); checkUpdate().catch((err) => log.warn('update', { error: err.message })); } emit({ type: 'connection', status, error }); },
       answer: (name, arg) => { if (name !== 'system' || !Object.hasOwn(SYSTEM, arg)) throw new Error(`ไม่รู้จัก ${name} ${arg}`); return SYSTEM[arg](); },
     });
     link.open();
@@ -150,7 +154,14 @@ async function start() {
     },
   });
 
-  const runBriefing = () => { remote('briefing').catch((err) => { showWindow(win?.isVisible() ? mode : 'compact', { focus: false }); emit({ type: 'error', text: err.message }); }); };
+  // The page asks for the briefing, so a window that is still opening does not miss the start of the sound.
+  const runBriefing = () => { showWindow(win?.isVisible() ? mode : 'compact', { focus: false }); emit({ type: 'action', action: 'briefing' }); };
+
+  const discord = new DiscordVoice({
+    login: (code) => remote('discordLogin', code), log,
+    onJoin: async () => { if (await remote('voiceJoined')) runBriefing(); },
+    onStatus: () => emit({ type: 'changed', what: 'discord' }),
+  });
 
   function setVoice(patch) {
     configs.save('device', { ...getDevice(), voice: { ...getDevice().voice, ...patch } });
@@ -163,13 +174,43 @@ async function start() {
     refreshTray();
   }
 
+  // --- updates ------------------------------------------------------------------------------------------------
+
+  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+  let update = null; // { version, file } once downloaded and checked
+  let checking = null;
+
+  const checkUpdate = () => (checking ??= (async () => {
+    if (!app.isPackaged) return null; // from source it is git pull
+    const kind = portable ? 'portable' : 'setup';
+    const found = await remote('update', { kind, version: app.getVersion() });
+    if (found && found.version !== update?.version) {
+      update = { ...found, file: await download(await remote('updateFile', kind), path.join(userData, 'update')) };
+      log.info('update.ready', update);
+      emit({ type: 'changed', what: 'update' });
+    }
+    return found;
+  })().finally(() => { checking = null; }));
+
+  // Otherwise the installer has to ask something, so it is never started unasked.
+  const canUpdateQuietly = app.isPackaged && (!!portable || await installedForMe(path.dirname(app.getPath('exe'))));
+
+  function installUpdate() {
+    if (!update) throw new Error('ยังไม่มีอัปเดต');
+    log.info('update.install', update);
+    if (portable) { swapPortable(update.file, portable); app.relaunch({ execPath: portable, args: ['--updated'] }); }
+    // The installer closes this app by itself, and starts the new one because of --force-run.
+    else spawn(update.file, ['--updated', ...(canUpdateQuietly ? ['/S', '--force-run'] : [])], { detached: true, stdio: 'ignore' }).unref();
+    app.quit();
+  }
+
   // --- IPC: what only this PC can do. Everything else goes to the server. ---------------------------------------
 
   const local = {
     state: async () => {
       const server = link && await link.call('state').catch(() => null);
       return {
-        ...server, platform: 'windows', mode, device: getDevice(), shortcuts: hook.status, version: app.getVersion(), oldData: findOldData(oldRoot), canFindOldData: app.isPackaged,
+        ...server, platform: 'windows', mode, device: getDevice(), discordVoice: discord.state, update: update && { version: update.version }, shortcuts: hook.status, version: app.getVersion(), oldData: findOldData(oldRoot), canFindOldData: app.isPackaged,
         connection: { status: link?.status ?? 'off', error: link?.error, url: getDevice().url, paired: !!token },
         ...(server && { configs: { ...server.configs, shortcuts: configs.get('shortcuts') }, configErrors: { ...server.configErrors, ...configs.errors } }),
       };
@@ -182,7 +223,7 @@ async function start() {
       token = next;
       openLink();
     },
-    disconnect: () => { fs.rmSync(tokenFile, { force: true }); token = null; openLink(); rendererReady = false; win?.webContents.reload(); },
+    disconnect: () => { fs.rmSync(tokenFile, { force: true }); token = null; discord.stop(); openLink(); rendererReady = false; win?.webContents.reload(); },
     ready: () => { rendererReady = true; for (const e of queue.splice(0)) emit(e); },
     busy: (busy) => { voiceBusy = !!busy; if (!busy && win && !win.isVisible()) hideWindow(); },
     fit: (height) => { if (win && mode === 'compact') place(Number(height) || 0); },
@@ -197,6 +238,8 @@ async function start() {
     setVoice,
     toggleHandsFree: (on) => toggleHandsFree(!!on),
     keyTest: (on) => { hook.testing = !!on; },
+    checkUpdate, installUpdate,
+    linkDiscord: () => discord.link(),
     captureKey: () => hook.captureKey(),
     restartHook: () => hook.start(),
     openExcel: async () => {
@@ -251,7 +294,7 @@ async function start() {
       { label: 'เปิดหน้าต่างเต็ม', click: () => showWindow('full') },
       { label: 'คุยแบบไม่ต้องกด', type: 'checkbox', checked: getDevice().voice.handsFree, click: (item) => toggleHandsFree(item.checked) },
       { type: 'separator' },
-      { label: 'บรีฟใน Discord ตอนนี้', click: runBriefing },
+      { label: 'บรีฟตอนนี้', click: runBriefing },
       { type: 'separator' },
       ...(canAutostart ? [{ label: 'เปิดพร้อม Windows', type: 'checkbox', checked: app.getLoginItemSettings(startup).openAtLogin, click: (item) => app.setLoginItemSettings({ ...startup, openAtLogin: item.checked }) }] : []),
       { label: 'ออก', click: () => app.quit() },
@@ -261,14 +304,20 @@ async function start() {
 
   app.on('second-instance', () => showWindow('compact'));
   app.on('window-all-closed', () => {}); // stay resident in the tray
-  app.on('before-quit', () => { quitting = true; hook.stop(); });
+  app.on('before-quit', () => { quitting = true; hook.stop(); discord.stop(); });
   app.on('will-quit', () => link?.close());
   // Windows can drop low-level hooks across sleep or lock; reinstalling also puts ours back in front of other apps'.
   for (const event of ['resume', 'unlock-screen']) powerMonitor.on(event, () => void hook.start());
 
+  setInterval(() => {
+    const away = powerMonitor.getSystemIdleTime() > 300 && !win?.isVisible() && (!voiceBusy || getDevice().voice.handsFree);
+    if (update && canUpdateQuietly && away) { try { installUpdate(); } catch (err) { log.warn('update', { error: err.message }); update = null; } }
+  }, 60_000);
+  setInterval(() => checkUpdate().catch((err) => log.warn('update', { error: err.message })), 6 * 3600_000);
+
   await hook.start();
   openLink();
-  if (!process.argv.includes('--hidden')) showWindow('compact');
+  if (!process.argv.some((a) => ['--hidden', '--updated'].includes(a))) showWindow('compact');
   else if (getDevice().voice.handsFree) createWindow(); // hands-free listens from the hidden window
   log.info('app.started', { version: app.getVersion(), server: getDevice().url, configErrors: configs.errors, hook: hook.status.hook });
 

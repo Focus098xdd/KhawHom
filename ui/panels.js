@@ -176,24 +176,34 @@ const tools = {
 };
 
 const briefing = {
-  title: 'บรีฟ Discord', icon: 'campaign',
+  title: 'บรีฟ', icon: 'campaign',
   async render({ state, again }) {
     const cfg = structuredClone(state.configs.briefing);
-    const id = (label, k) => field(label, input(cfg[k], (v) => { cfg[k] = v; }, { inputMode: 'numeric', placeholder: 'ตัวเลข 17-20 หลัก' }));
-    const report = h('div', { class: 'group' });
+    const id = (label, k) => field(label, input(cfg[k], (v) => { cfg[k] = v.trim(); }, { inputMode: 'numeric', placeholder: 'ตัวเลข 17-20 หลัก' }));
+    const pc = state.discordVoice; // only the Windows app can see the Discord app
+    let secret = '';
     return [
-      group(null, h('p', {}, `บอต: ${{ off: 'ปิดอยู่', connecting: 'กำลังต่อ', ready: 'พร้อม', error: state.discord.error }[state.discord.status]}`),
-        h('div', { class: 'row' }, action('บรีฟตอนนี้', async () => {
-          report.replaceChildren(note('กำลังทำบรีฟ'));
-          const r = await call('briefing');
-          report.replaceChildren(h('p', {}, `${r.spoken ? 'อ่านในห้องเสียงแล้ว' : 'ไม่ได้อ่านในห้องเสียง'} / ${r.posted ? 'ส่งการ์ดแล้ว' : 'ไม่ได้ส่งการ์ด'}`), ...r.errors.map((e) => h('p', { class: 'problem' }, e)), r.script && h('p', { class: 'note' }, r.script));
-        })), report),
-      group('การเชื่อมต่อ', check('เปิดบอต', cfg.enabled, (v) => { cfg.enabled = v; }), h('div', { class: 'row' }, id('guild_id', 'guild_id'), id('voice_channel_id', 'voice_channel_id'), id('text_channel_id', 'text_channel_id')),
+      group(null, h('div', { class: 'row' }, action('บรีฟตอนนี้', () => call('briefing'))), note('อ่านออกเสียงในแอปนี้')),
+      group('เมื่อฉันเข้าห้องเสียง Discord',
+        h('div', { class: 'row' }, field('บรีฟให้ฟัง', select([['daily', 'ครั้งแรกของวัน'], ['always', 'ทุกครั้งที่เข้า'], ['off', 'ไม่ต้อง']], cfg.on_join, (v) => { cfg.on_join = v; }))),
+        note('รู้ได้ทุกห้องทุกเซิร์ฟเวอร์ รวมถึงการโทร เมื่อใช้แอป Discord บนคอมที่เปิดข้าวหอมอยู่ เสียงออกในข้าวหอม ไม่มีอะไรเข้าไปในห้อง'),
+        pc ? h('p', { class: pc.status === 'error' ? 'problem' : '' }, { off: 'ยังไม่ได้เชื่อม', waiting: 'ยังไม่พบแอป Discord ที่เปิดอยู่บนคอมนี้', on: 'เชื่อมแล้ว', error: pc.error }[pc.status]) : note('เชื่อมได้จากแอปบนคอม'),
+        pc && h('div', { class: 'row' }, id('Client ID', 'client_id'),
+          field('Client Secret', input('', (v) => { secret = v; }, { type: 'password', autocomplete: 'off', placeholder: state.secrets.some((s) => s.name === 'DISCORD_CLIENT_SECRET' && s.source) ? 'บันทึกไว้แล้ว' : '' })),
+          action('เชื่อม Discord', async () => {
+            await call('saveConfig', { name: 'briefing', value: cfg });
+            if (secret) await call('setSecret', { name: 'DISCORD_CLIENT_SECRET', value: secret });
+            await call('linkDiscord');
+            await again();
+          }, { class: 'primary' })),
+        pc && note('สร้างแอปที่ discord.com/developers/applications แล้วเปิดหน้า OAuth2 เพิ่ม Redirect เป็น http://localhost และคัดลอก Client ID กับ Client Secret มาใส่ พอกดเชื่อม Discord จะเด้งถาม ให้กดอนุญาต')),
+      group('ส่งการ์ดสรุปเข้าห้องแชต (ไม่บังคับ)', h('p', {}, `บอต: ${{ off: 'ปิดอยู่', connecting: 'กำลังต่อ', ready: 'พร้อม', error: state.discord.error }[state.discord.status]}`),
+        check('เปิดบอต', cfg.enabled, (v) => { cfg.enabled = v; }), h('div', { class: 'row' }, id('guild_id', 'guild_id'), id('text_channel_id', 'text_channel_id')),
         field('คนที่สั่ง /briefing ได้ (user id คั่นด้วยจุลภาค เว้นว่าง = ใครก็ตามที่ Discord ให้สิทธิ์ Manage Server)', input(cfg.allowed_user_ids.join(', '), (v) => { cfg.allowed_user_ids = lines(v); }))),
       group('ตั้งเวลา', h('div', { class: 'row' }, check('บรีฟเองทุกวันที่เลือก', cfg.schedule.enabled, (v) => { cfg.schedule.enabled = v; }), field('เวลา', input(cfg.schedule.time, (v) => { cfg.schedule.time = v; }, { type: 'time' }))),
         h('div', { class: 'row' }, ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((d, i) => check(d, cfg.schedule.days.includes(i), (on) => { cfg.schedule.days = on ? [...cfg.schedule.days, i].sort() : cfg.schedule.days.filter((x) => x !== i); })))),
       group('เนื้อหา', field('หุ้นและดัชนี (สัญลักษณ์ Yahoo Finance)', input(cfg.market_symbols.join(', '), (v) => { cfg.market_symbols = lines(v); })), field('หัวข้อข่าวเพิ่มเติม', input(cfg.news.topics.join(', '), (v) => { cfg.news.topics = lines(v); })),
-        check('รวมยอดรายรับรายจ่ายเดือนนี้ (คนในห้องจะได้ยิน)', cfg.include_ledger, (v) => { cfg.include_ledger = v; }), check('รวมความจำเกี่ยวกับฉัน (คนในห้องจะได้ยิน)', cfg.include_notes, (v) => { cfg.include_notes = v; }),
+        check('รวมยอดรายรับรายจ่ายเดือนนี้ (อยู่ในการ์ดที่ส่งเข้า Discord ด้วย)', cfg.include_ledger, (v) => { cfg.include_ledger = v; }), check('รวมความจำเกี่ยวกับฉัน (อยู่ในการ์ดที่ส่งเข้า Discord ด้วย)', cfg.include_notes, (v) => { cfg.include_notes = v; }),
         note('เพิ่มเครื่องมือ MCP ได้ที่ "tools" ใน config/briefing.json')),
       h('div', { class: 'row' }, save('briefing', cfg, again)),
     ];
@@ -409,6 +419,8 @@ const devices = {
         !d.me && dangerous('ถอดออก', async () => { await call('removeDevice', d.id); await again(); }))), '')),
       group('เพิ่มเครื่อง', note('เปิดข้าวหอมในเครื่องใหม่ ใส่ที่อยู่เซิร์ฟเวอร์กับโค้ดนี้ เครื่องที่จับคู่แล้วเห็นและแก้ข้อมูลทั้งหมดได้'),
         h('div', { class: 'row' }, action('สร้างโค้ดจับคู่', async () => { const c = await call('pairingCode'); code.replaceChildren(h('p', { class: 'code' }, `${c.slice(0, 4)} ${c.slice(4)}`), note('ใช้ได้ครั้งเดียว ภายใน 10 นาที')); })), code),
+      group('รุ่นของแอป', h('div', { class: 'row' }, h('span', { class: 'grow' }, state.version), action('ตรวจหาอัปเดต', async (button) => { const found = await call('checkUpdate'); button.textContent = found ? `มีรุ่น ${found.version}` : 'เป็นรุ่นล่าสุดแล้ว'; })),
+        note(windows ? 'อัปเดตเองตอนไม่ได้ใช้คอมเกิน 5 นาที หรือกดอัปเดตเมื่อมีแจ้งด้านบน' : 'เมื่อมีรุ่นใหม่จะแจ้งด้านบน กดอัปเดตแล้ว Android จะถามก่อนติดตั้ง')),
       windows && group('คอมเครื่องนี้', field('คืนหน่วยความจำหลังซ่อนกี่นาที', input(state.device.releaseAfterMinutes, (v) => void call('setDevice', { releaseAfterMinutes: Number(v) }), { type: 'number', min: 0, max: 1440 }))),
     ];
   },

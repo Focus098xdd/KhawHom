@@ -8,4 +8,7 @@
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
     </style>
+    <string name="allow_updates">อนุญาตให้ข้าวหอมติดตั้งแอปก่อน แล้วกดอัปเดตอีกครั้ง</string>
+    <string name="downloading_update">กำลังดาวน์โหลดอัปเดต</string>
+    <string name="update_failed">อัปเดตไม่สำเร็จ: %1$s</string>
 </resources>

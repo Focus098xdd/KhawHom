@@ -78,7 +78,7 @@ MCP servers run inside the container, which has Node.js. One that needs programs
 
 **Fallback.** Each task (`chat`, `tools`, `briefing`, `stt`, `tts`) has its own ordered list. `tools` is used for the follow-up after a tool has run. A 429, 5xx, timeout, cut-off stream or invalid tool call is retried, then the next entry takes over and the failed one rests for a while. If nothing is left and a provider asks for 30 seconds or less, the app waits and tries once more. The line under each answer shows who replied and why. `local` is any OpenAI-compatible model server on the computer that runs Docker (Ollama's port by default); add it to a chain to use it. `mock` is a canned "I can't connect" reply.
 
-**Speech.** Groq has no Thai voice, so speech uses Microsoft Edge's free Read Aloud voices, then OpenRouter. The Edge endpoint is unofficial and can stop working, one voice at a time or all at once. The voice you pick in **เสียง** goes first in the `tts` chain and the rest stay as fallbacks. For any other voice, add its name to that chain in **ตั้งค่า**.
+**Speech.** Groq has no Thai voice, so speech uses Microsoft Edge's free Read Aloud voices, then OpenRouter. The Edge endpoint is unofficial and can stop working, one voice at a time or all at once. The voice you pick in **เสียง** goes first in the `tts` chain and the rest stay as fallbacks. If everything in the chain fails, the other free Edge voices are tried too. For any other voice, add its name to that chain in **ตั้งค่า**.
 
 ## Your data
 
@@ -133,15 +133,28 @@ Widgets are in `server/data/config/widgets.json`. Addresses are read every 60 se
 
 **เครื่องมือ** lists every tool with allow, ask or deny, plus a trace of recent calls. MCP and script tools start at "ask". Tools that change or delete your data can never be set to run without asking.
 
-## Discord briefing
+## Briefing
 
-1. Create a bot in the Discord Developer Portal and invite it with scopes `bot` and `applications.commands`, and permissions View Channel, Connect, Speak, Send Messages and Embed Links.
-2. Save its token as `DISCORD_BOT_TOKEN` in **ตั้งค่า > คีย์**.
-3. In **บรีฟ Discord**, enter the three IDs (Developer Mode > right-click > Copy ID) and turn the bot on.
+News and market prices, read out loud in the app. Press **บรีฟตอนนี้**, ask for it, use the tray, or set a schedule (it plays on the PC if that is connected). Stop it like any other answer, and ask about it afterwards.
 
-Start it with `/briefing`, on a schedule, from the Windows tray, or by asking. It joins, gathers news and prices, posts a card, reads it aloud, and leaves, including after an error or timeout. If it cannot join, the card is still posted. By default only members with Manage Server can use `/briefing`. Ledger and memory are left out unless you turn them on, because everyone in the channel would hear them.
+**When you enter a Discord voice channel.** The Windows app can start the briefing when you join any voice channel or call, in any server, the first time each day or every time. The sound plays in KhawHom; nothing joins the channel. It asks the Discord app on that PC, so joining from a phone is not noticed.
+
+1. Create an application at [discord.com/developers/applications](https://discord.com/developers/applications). Under **OAuth2**, add the redirect `http://localhost` and copy the Client ID and Client Secret.
+2. In **บรีฟ** on the PC, paste both and press **เชื่อม Discord**. Discord asks; press Authorize.
+
+Discord allows this only for the application's own team and testers, so everyone makes their own application.
+
+**A card in a text channel (optional).** Add a bot to the application, invite it with scopes `bot` and `applications.commands` and permissions View Channel, Send Messages and Embed Links, save its token as `DISCORD_BOT_TOKEN` in **ตั้งค่า > คีย์**, then enter the server and channel IDs and turn the bot on. `/briefing` then starts one on your PC; by default only members with Manage Server can use it. Ledger and memory are left out unless you turn them on, because the card would show them.
 
 To add an MCP tool, set it to "allow" and list it in `server/data/config/briefing.json`: `"tools": [{ "name": "mcp__server__tool", "args": {} }]`.
+
+## Updates
+
+The apps move to the GitHub release with the same version as the server, so update the server first. Files are checked against GitHub's checksum before anything is installed.
+
+- **Windows** downloads by itself and installs after five minutes without keyboard or mouse, or when you press **อัปเดต**. If it was installed for every Windows user, it waits for you to press.
+- **Android** shows **อัปเดต**; Android asks before installing. The first time, allow KhawHom to install apps.
+- **While this repository is private**, the server needs a GitHub token that can read it: make a fine-grained one for this repository only, with **Contents: Read-only**, and save it as `GITHUB_TOKEN` in **ตั้งค่า > คีย์**. It stays on the server.
 
 ## Build it yourself
 

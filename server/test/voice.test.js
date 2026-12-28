@@ -1,29 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ChainRunner } from '../src/chain.js';
-import { toResource, wavToDiscordPcm } from '../src/discord.js';
-import { Speech, chooseVoice, listVoices, speakable, takeSpeakable } from '../src/speech.js';
-import { encodeWav, rmsDb } from '../../ui/vad.js';
+import { Speech, chooseVoice, listVoices, speakable, takeSpeakable, withSpares } from '../src/speech.js';
 import { fastRetry, serve } from './helpers.js';
-
-test('WAV round trip: 16 kHz mono becomes 48 kHz stereo for Discord', () => {
-  const samples = Float32Array.from({ length: 1600 }, (_, i) => Math.sin(i / 5) / 2);
-  const wav = Buffer.from(encodeWav([samples], 16_000));
-  assert.ok(Math.abs(rmsDb(samples) + 9) < 0.5);
-  const pcm = wavToDiscordPcm(wav);
-  assert.equal(pcm.length, 4800 * 4);
-  assert.equal(pcm.readInt16LE(300), pcm.readInt16LE(302));
-  assert.equal(pcm.readInt16LE(30 * 4), wav.readInt16LE(44 + 10 * 2));
-  assert.throws(() => wavToDiscordPcm(Buffer.from('ID3 not a wav')), /WAV/);
-});
-
-test('WAV becomes Opus packets without ffmpeg', async () => {
-  const wav = Buffer.from(encodeWav([new Float32Array(16_000).fill(0.1)], 16_000));
-  const { playStream } = await toResource({ audio: wav, format: 'wav' });
-  let packets = 0;
-  for await (const packet of playStream) { assert.ok(packet.length > 0); packets++; }
-  assert.ok(packets >= 49, `${packets} packets of 20 ms for one second`);
-});
 
 test('Thai text is cut at natural points and never inside a word', () => {
   const [pieces, rest] = takeSpeakable('สวัสดีค่ะ วันนี้อากาศดีมากเลยนะคะ อยากไปไหนไหม\nราคา 3.5 บาท');
@@ -71,4 +50,13 @@ test('STT and TTS use the same fallback chain', async (t) => {
   assert.deepEqual(await speech.transcribe(Buffer.from('wav')), { text: 'สวัสดี', label: 'up/stt' });
   assert.equal((await speech.synthesize('ลอง')).label, 'up/tts/v');
   assert.equal(hits.length, 4);
+});
+
+test('a single chosen voice still has others to fall back on, same gender first, and nobody is moved to Edge unasked', () => {
+  const voices = (chain) => withSpares(chain).map((e) => e.voice);
+  assert.deepEqual(voices([{ provider: 'edge', voice: 'th-TH-PremwadeeNeural' }]).slice(0, 4), ['th-TH-PremwadeeNeural', 'en-US-AvaMultilingualNeural', 'en-US-EmmaMultilingualNeural', 'th-TH-NiwatNeural']);
+  assert.equal(voices([{ provider: 'edge', voice: 'en-US-BrianMultilingualNeural' }])[1], 'th-TH-NiwatNeural');
+  assert.equal(new Set(voices([{ provider: 'edge', voice: 'th-TH-NiwatNeural' }, { provider: 'edge', voice: 'th-TH-PremwadeeNeural' }])).size, 6);
+  const own = [{ provider: 'openrouter', model: 'm', voice: 'Kore' }];
+  assert.deepEqual(withSpares(own), own);
 });

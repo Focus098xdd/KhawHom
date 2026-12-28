@@ -67,6 +67,15 @@ export function chooseVoice(chain, entry) {
   return [entry, ...(chain[0].provider === 'edge' ? chain.slice(1) : chain)];
 }
 
+/** The chain plus every other free voice, same gender first, because Microsoft's voices go down one at a time. Only for someone who already uses Edge. */
+export function withSpares(chain) {
+  const edge = chain.find((e) => e.provider === 'edge');
+  if (!edge) return chain;
+  const gender = (voice) => EDGE_VOICES[voice]?.[1].split(' ')[0];
+  const spares = Object.keys(EDGE_VOICES).filter((voice) => !chain.some((e) => e.voice === voice));
+  return [...chain, ...spares.sort((a, b) => (gender(b) === gender(edge.voice)) - (gender(a) === gender(edge.voice))).map((voice) => ({ provider: 'edge', voice }))];
+}
+
 export class Speech {
   constructor({ getConfig, secrets, runner }) {
     Object.assign(this, { getConfig, secrets, runner });
@@ -90,7 +99,7 @@ export class Speech {
   /** @returns {Promise<{audio: Buffer, format: 'webm'|'wav', label: string}>} */
   async synthesize(text, { signal, chain } = {}) {
     const config = this.getConfig();
-    const { value, label } = await this.runner.run('tts', chain ?? config.chains.tts, (entry) =>
+    const { value, label } = await this.runner.run('tts', chain ?? withSpares(config.chains.tts), (entry) =>
       (entry.provider === 'edge' ? edgeTts(text, entry, config, signal) : this.#httpTts(text, entry, config, signal)), { signal });
     return { ...value, label };
   }

@@ -192,3 +192,22 @@ test('a page the assistant builds is hosted at once, locked down, editable at th
   assert.equal((await fetch(address)).status, 404);
   assert.deepEqual(fs.readdirSync(path.join(data, 'pages')), ['pages.json']);
 });
+
+test('a briefing is read out on the device that asked, and joining a voice channel asks for one once a day', async (t) => {
+  const { device, data } = await setup(t);
+  const pc = await device('pc', 'windows');
+  const phone = await device('phone');
+  assert.equal(await pc.link.call('voiceJoined'), true);
+  assert.equal(await pc.link.call('voiceJoined'), false);
+  const { configs } = await pc.link.call('state');
+  const briefing = { ...configs.briefing, market_symbols: [], news: { topics: [], limit: 1 } };
+  await pc.link.call('saveConfig', { name: 'briefing', value: { ...briefing, on_join: 'always' } });
+  assert.equal(await pc.link.call('voiceJoined'), true);
+  await pc.link.call('saveConfig', { name: 'briefing', value: { ...briefing, on_join: 'off', voice_channel_id: '123456789012345678' } });
+  assert.equal(await pc.link.call('voiceJoined'), false);
+  assert.ok(!('voice_channel_id' in JSON.parse(fs.readFileSync(path.join(data, 'config/briefing.json'), 'utf8'))));
+  await Promise.all([pc.link.call('briefing'), pc.link.call('briefing')]);
+  assert.equal(pc.events.filter((e) => e.type === 'turn').length, 1, 'two presses share one briefing');
+  assert.ok(pc.seen('audio') && pc.seen('done'));
+  assert.ok(!phone.seen('turn') && !phone.seen('audio'));
+});

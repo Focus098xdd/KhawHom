@@ -7,7 +7,7 @@ import { Briefing, isDue } from './briefing.js';
 import { ChainRunner } from './chain.js';
 import { ConfigStore } from './config.js';
 import { Devices } from './devices.js';
-import { DiscordBot } from './discord.js';
+import { DiscordBot, discordToken } from './discord.js';
 import { atomicWrite, localDate, readText } from './files.js';
 import { Hub } from './hub.js';
 import { Llm } from './llm.js';
@@ -15,6 +15,7 @@ import { createLogger } from './logger.js';
 import { McpManager } from './mcp.js';
 import { Pages } from './pages.js';
 import { ROOT } from './paths.js';
+import { Releases } from './releases.js';
 import { Secrets } from './secrets.js';
 import { SkillManager } from './skills.js';
 import * as sources from './sources.js';
@@ -38,6 +39,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   const log = createLogger(path.join(data, 'logs'), { redact: () => secrets.all(), echo });
   const getApp = () => configs.get('app');
   const stateFile = path.join(data, 'state.json');
+  const readState = () => JSON.parse(readText(stateFile) || '{}');
   const devices = new Devices(data);
   let store = new DataStore(data);
 
@@ -88,17 +90,29 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   const runner = new ChainRunner({ retry: () => getApp().retry, log, onWait: ({ entry, ms }) => current.getStore()?.emit({ type: 'notice', text: `${entry.provider} ใช้ครบโควตาชั่วคราว รออีก ${Math.ceil(ms / 1000)} วินาที` }) });
   const llm = new Llm({ getConfig: getApp, secrets, runner });
   const pages = new Pages({ dir: path.join(data, 'pages'), llm, onSaved: ({ id, title }) => current.getStore()?.emit({ type: 'page', id, title }) });
+  const releases = new Releases({ version: JSON.parse(readText(path.join(ROOT, 'package.json'))).version, secrets });
   const speech = new Speech({ getConfig: getApp, secrets, runner });
   const tools = new ToolRegistry({ getPermissions: () => getApp().permissions, confirm, log, onTrace: (trace) => current.getStore()?.emit({ type: 'trace', trace }) });
-  const discord = new DiscordBot({ getConfig: () => configs.get('briefing'), secrets, log, onBriefing: () => briefing.run('discord'), onChange: changed('discord') });
-  const briefing = new Briefing({ getConfig: () => configs.get('briefing'), getStore: () => store, llm, speech, tools, sources, discord, log });
-  const runBriefing = (trigger) => briefing.run(trigger).then((report) => { hub.broadcast({ type: 'briefing', report }); return report; });
+  const discord = new DiscordBot({ getConfig: () => configs.get('briefing'), secrets, log, onBriefing: () => briefOnDevice(), onChange: changed('discord') });
+  const briefing = new Briefing({ getConfig: () => configs.get('briefing'), getStore: () => store, llm, tools, sources, discord, log });
+  const runBriefing = (session) => (session.briefing ??= session.assistant.say('บรีฟประจำวัน', async (signal) => {
+    const written = await briefing.write(signal);
+    if (written.problems.length) session.emit({ type: 'notice', text: `บรีฟมีบางส่วนที่ขาด: ${written.problems[0]}` });
+    return { ...written, fallbacks: [] };
+  }).finally(() => { session.briefing = null; }));
+  // The device then asks for the briefing itself, once its window is open and can play it.
+  const briefOnDevice = () => {
+    const online = [...hub.clients.values()];
+    const device = online.findLast((c) => c.platform === 'windows') ?? online.at(-1);
+    if (!device) throw new Error('ยังไม่มีเครื่องไหนเปิดข้าวหอมอยู่');
+    hub.emit(device.id, { type: 'action', action: 'briefing' });
+    return `กำลังบรีฟบน ${device.name}`;
+  };
   tools.replaceSource('internal', internalTools({
     getStore: () => store, sources, pages,
     startBriefing: () => {
-      if (discord.state.status !== 'ready') throw new Error(`Discord ยังไม่พร้อม: ${discord.state.error ?? discord.state.status}`);
-      void runBriefing('voice');
-      return 'เริ่มบรีฟใน Discord แล้ว';
+      void runBriefing(current.getStore());
+      return 'บรีฟจะเริ่มอ่านต่อจากคำตอบนี้ ตอบแค่สั้น ๆ ว่ากำลังเตรียม';
     },
   }));
   const skills = new SkillManager({ dir: path.join(data, 'skills'), getDisabled: () => getApp().disabledSkills, registry: tools, llm, log, onChange: changed('skills') });
@@ -130,7 +144,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
       configs: configs.values, configErrors: configs.errors,
       secrets: secrets.status(), mcp: mcp.status(), tools: tools.list(), traces: tools.traces,
       skills: skills.skills.map(({ name, enabled, description, body, error, tools: t }) => ({ name, enabled, description, body, error, tools: t.map((x) => x.name) })),
-      widgets: widgets.snapshot(), broker: widgets.broker, discord: discord.state, briefingRunning: !!briefing.running,
+      widgets: widgets.snapshot(), broker: widgets.broker, discord: discord.state,
       voices: listVoices(getApp().chains.tts).map(({ id, name, detail, selected }) => ({ id, name, detail, selected })),
       confirms: [...session.confirms.values()].map((c) => c.request), turns: session.assistant.turns(), live: session.assistant.live,
       devices: devices.list().map((d) => ({ ...d, online: hub.clients.has(d.id), me: d.id === client.id })),
@@ -191,10 +205,24 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
     addPreference: ({ kind, text }) => store.addPreference(kind, text),
     learn: (_, { assistant }) => assistant.learn(),
     editMemory: ({ file, match, text }) => store.editBullet(file === 'likes' ? 'likes' : 'profile', match, text ?? null),
-    briefing: () => runBriefing('ui'),
+    briefing: async (_, session) => { await runBriefing(session); },
+    discordLogin: async (code) => {
+      const { client_id: clientId } = configs.get('briefing');
+      return { clientId, token: await discordToken({ clientId, secrets, code }) };
+    },
+    /** The PC's user entered a voice channel. Answers whether that calls for a briefing. */
+    voiceJoined: () => {
+      const { on_join: when } = configs.get('briefing');
+      const saved = readState();
+      if (when === 'off' || (when === 'daily' && saved.lastJoin === localDate())) return false;
+      atomicWrite(stateFile, JSON.stringify({ ...saved, lastJoin: localDate() }));
+      return true;
+    },
     // With an id only that voice is tried, so a broken one says so instead of a fallback answering for it.
     testVoice: async (id) => base64(await speech.synthesize('สวัสดีค่ะ ข้าวหอมพร้อมคุยแล้วค่ะ', id ? { chain: [findVoice(id)] } : {})),
     chooseVoice: (id) => save('app', { ...getApp(), chains: { ...getApp().chains, tts: chooseVoice(getApp().chains.tts, findVoice(id)) } }),
+    update: (app) => releases.check(app),
+    updateFile: (kind) => releases.file(kind),
     pairingCode: () => devices.newCode(),
     removeDevice: (id) => { hub.remove(id); sessions.get(id)?.assistant.abort(); sessions.delete(id); changed('devices')(); },
     importData: async ({ files, configs: old, keys }) => {
@@ -217,11 +245,10 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   const timer = setInterval(() => {
     const now = new Date();
     const cfg = configs.get('briefing');
-    if (!cfg.enabled) return;
-    const saved = JSON.parse(readText(stateFile) || '{}');
-    if (!isDue(cfg, now, saved.lastBriefing)) return;
+    const saved = readState();
+    if (!hub.clients.size || !isDue(cfg, now, saved.lastBriefing)) return;
     atomicWrite(stateFile, JSON.stringify({ ...saved, lastBriefing: localDate(now) }));
-    void runBriefing('schedule');
+    briefOnDevice();
   }, 30_000);
 
   void mcp.reload();

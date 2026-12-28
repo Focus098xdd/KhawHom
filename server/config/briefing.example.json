@@ -1,7 +1,8 @@
 {
   "enabled": false,
+  "client_id": "",
+  "on_join": "daily",
   "guild_id": "",
-  "voice_channel_id": "",
   "text_channel_id": "",
   "allowed_user_ids": [],
   "schedule": { "enabled": false, "time": "08:00", "days": [1, 2, 3, 4, 5] },

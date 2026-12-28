@@ -1,65 +1,51 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Briefing, briefingCard, isDue } from '../src/briefing.js';
-import { DiscordBot } from '../src/discord.js';
+import { DiscordBot, discordToken } from '../src/discord.js';
 import { parseRss } from '../src/sources.js';
 import { ToolRegistry } from '../src/tools.js';
 
 const cfg = { max_seconds: 30, news: { limit: 3, topics: ['หุ้น'] }, market_symbols: ['A', 'B'], tools: [], include_ledger: false, include_notes: false };
 
-function setup({ config = {}, discord = {}, llm, synthesize, sources = {}, tools = new ToolRegistry({}) } = {}) {
+function setup({ config = {}, discord = {}, llm, sources = {}, tools = new ToolRegistry({}) } = {}) {
   const log = [];
-  const voice = { play: async (a) => { log.push(`play:${a.text}`); }, leave: () => log.push('leave') };
   const briefing = new Briefing({
     getConfig: () => ({ ...cfg, ...config }),
     getStore: () => ({ queryLedger: () => { log.push('ledger'); return { income: 1, expense: 2, net: -1 }; }, text: () => { log.push('notes'); return 'ลับ'; } }),
     llm: { chat: llm ?? (async () => ({ content: 'บทบรีฟ', label: 'p/m', provider: 'p' })) },
-    speech: { synthesize: synthesize ?? (async (text) => ({ text })) },
     tools,
     sources: { getNews: async ({ topic }) => [{ title: topic ?? 'ข่าวเช้า', link: 'https://n' }], getMarket: async () => [{ symbol: 'A', name: 'A', price: 1, changePercent: 1 }, { symbol: 'B', name: 'B', price: 1, changePercent: -3 }], ...sources },
-    discord: { join: async () => { log.push('join'); return voice; }, post: async (e) => { log.push('post'); log.card = e; }, ...discord },
+    discord: { state: { status: 'ready' }, post: async (e) => { log.push('post'); log.card = e; }, ...discord },
   });
-  return { briefing, log };
+  return { briefing, log, write: () => briefing.write(new AbortController().signal) };
 }
 
-test('joins, posts, speaks and leaves, with the biggest drop first and private data off', async () => {
-  const { briefing, log } = setup();
-  const r = await briefing.run();
-  assert.deepEqual([...log], ['join', 'post', 'play:บทบรีฟ', 'leave']);
-  assert.deepEqual([r.spoken, r.posted, r.errors], [true, true, []]);
+test('writes a script and posts the card, with the biggest drop first and private data off', async () => {
+  const { write, log } = setup();
+  assert.deepEqual(await write(), { content: 'บทบรีฟ', label: 'p/m', problems: [] });
+  assert.deepEqual([...log], ['post']);
   assert.match(log.card.fields[0].value, /^▼ B/);
 });
 
-test('leaves the channel when speaking fails', async () => {
-  const { briefing, log } = setup({ synthesize: async () => { throw new Error('TTS ล่ม'); } });
-  const r = await briefing.run();
-  assert.equal(log.at(-1), 'leave');
-  assert.deepEqual([r.spoken, r.posted], [false, true]);
-  assert.match(r.errors.join(), /TTS ล่ม/);
+test('needs no Discord bot, and a card that cannot be sent does not stop the briefing', async () => {
+  const off = setup({ discord: { state: { status: 'off' } } });
+  assert.deepEqual([(await off.write()).problems, [...off.log]], [[], []]);
+  const broken = await setup({ discord: { post: async () => { throw new Error('ไม่มีสิทธิ์'); } } }).write();
+  assert.equal(broken.content, 'บทบรีฟ');
+  assert.match(broken.problems.join(), /ไม่มีสิทธิ์/);
 });
 
-test('a hung step hits the time limit and still leaves', async () => {
-  const { briefing, log } = setup({ config: { max_seconds: 0.1 }, synthesize: (_, { signal }) => new Promise((_r, reject) => signal.addEventListener('abort', () => reject(signal.reason))) });
+test('a hung step hits the time limit', async () => {
+  const { write } = setup({ config: { max_seconds: 0.1 }, llm: ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))) });
   const keepAlive = setTimeout(() => {}, 5000); // AbortSignal.timeout does not hold the process open
-  const r = await briefing.run();
+  await assert.rejects(write(), /เกินเวลา/);
   clearTimeout(keepAlive);
-  assert.equal(log.at(-1), 'leave');
-  assert.match(r.errors.join(), /เกินเวลา/);
-});
-
-test('without voice the text channel still gets the briefing', async () => {
-  const { briefing, log } = setup({ discord: { join: async () => { throw new Error('ไม่มีสิทธิ์'); } } });
-  const r = await briefing.run();
-  assert.deepEqual([...log], ['post']);
-  assert.match(r.errors[0], /ไม่มีสิทธิ์/);
 });
 
 test('no LLM and dead sources still produce an honest plain script', async () => {
-  const { briefing } = setup({ llm: async () => { throw new Error('หมดทุกตัว'); }, sources: { getNews: async () => { throw new Error('ข่าวล่ม'); }, getMarket: async () => { throw new Error('ตลาดล่ม'); } } });
-  const r = await briefing.run();
-  assert.match(r.script, /ดึงข่าวไม่ได้/);
-  assert.match(r.errors.join(), /ตลาดล่ม/);
-  assert.equal(r.spoken, true);
+  const r = await setup({ llm: async () => { throw new Error('หมดทุกตัว'); }, sources: { getNews: async () => { throw new Error('ข่าวล่ม'); }, getMarket: async () => { throw new Error('ตลาดล่ม'); } } }).write();
+  assert.match(r.content, /ดึงข่าวไม่ได้/);
+  assert.match(r.problems.join(), /ตลาดล่ม/);
 });
 
 test('ledger and notes are read only when enabled; tools that need approval are skipped', async () => {
@@ -69,12 +55,6 @@ test('ledger and notes are read only when enabled; tools that need approval are 
   const data = await briefing.gather();
   assert.deepEqual([[...log], data.notes, data.extras.map((e) => e.name)], [['ledger'], null, ['good']]);
   assert.match(data.problems.join(), /needs_ok/);
-});
-
-test('two triggers at once share one run', async () => {
-  const { briefing, log } = setup();
-  await Promise.all([briefing.run(), briefing.run()]);
-  assert.equal(log.filter((x) => x === 'join').length, 1);
 });
 
 test('schedule: right day and minute, once a day, with a short grace period', () => {
@@ -103,4 +83,27 @@ test('/briefing honours the guild and the allow-list', () => {
 test('RSS: entities decoded, publisher suffix removed', () => {
   const xml = '<item><title>ก &amp; ข &#3588; - ไทยรัฐ</title><link>https://a</link><source url="x">ไทยรัฐ</source></item><item><title><![CDATA[สอง]]></title></item>';
   assert.deepEqual(parseRss(xml, 5).map((n) => n.title), ['ก & ข ค', 'สอง']);
+});
+
+test('Discord sign-in: a code once, then renewed with a token that changes each time, and forgotten when it ends', async () => {
+  const saved = { DISCORD_CLIENT_SECRET: 's' };
+  const secrets = { get: (k) => saved[k], set: (k, v) => { saved[k] = v; } };
+  const sent = [];
+  let reply = { access_token: 'a1', refresh_token: 'r1' };
+  const fetch = async (_, { body }) => { sent.push(Object.fromEntries(body)); return Response.json(reply, { status: reply.error ? 400 : 200 }); };
+  const sign = (code) => discordToken({ clientId: 'c', secrets, code, fetch });
+  assert.equal(await sign(), null);
+  assert.equal(sent.length, 0);
+  assert.equal(await sign('code'), 'a1');
+  assert.deepEqual([sent[0].grant_type, sent[0].code, sent[0].redirect_uri], ['authorization_code', 'code', 'http://localhost']);
+  reply = { access_token: 'a2', refresh_token: 'r2' };
+  assert.equal(await sign(), 'a2');
+  assert.deepEqual([sent[1].refresh_token, saved.DISCORD_REFRESH_TOKEN], ['r1', 'r2']);
+  reply = { error: 'invalid_client' };
+  await assert.rejects(sign(), /invalid_client/);
+  assert.equal(saved.DISCORD_REFRESH_TOKEN, 'r2', 'a wrong secret must not lose the sign-in');
+  reply = { error: 'invalid_grant' };
+  assert.equal(await sign(), null);
+  assert.equal(await sign(), null);
+  assert.equal(sent.length, 4);
 });

@@ -101,6 +101,9 @@ class Page(context: Context, query: String, private val screen: Screen) : WebVie
         @JavascriptInterface fun openApp() { post { screen.hide(); open(Intent(context, MainActivity::class.java)) } }
         @JavascriptInterface fun assistantSettings() { post { open(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) } }
 
+        @JavascriptInterface fun version(): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        @JavascriptInterface fun installUpdate(url: String, sha256: String) { post { Update(context) { text -> post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() } }.start(url, sha256) } }
+
         @JavascriptInterface fun openPage(url: String) { if (url.startsWith("http")) post { open(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 
         /** Music pauses while listening or speaking, and the screen stays on. */

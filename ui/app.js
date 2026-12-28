@@ -181,7 +181,6 @@ const events = {
   },
   confirm: confirmCard,
   'confirm-closed': ({ id }) => document.getElementById(`confirm-${id}`)?.remove(),
-  briefing: ({ report }) => flash(report.errors.length ? `บรีฟจบแบบมีปัญหา: ${report.errors[0]}` : 'บรีฟเสร็จแล้ว'),
   changed: async ({ what }) => {
     await reload();
     // Redrawing a form someone is typing in would throw their edits away.
@@ -194,6 +193,7 @@ const events = {
     'ptt-start': () => listen('ptt'),
     'ptt-end': () => { if (voice.mode === 'ptt') { voice.stop({ send: true }); resumeHandsFree(); } },
     stop: () => { voice.stopPlayback(); if (voice.mode === 'once') voice.stop(); },
+    briefing: () => request('briefing'),
     sleep: () => { voice.stop(); voice.stopPlayback(); },
   })[action]?.(),
 };
@@ -215,7 +215,8 @@ async function reload() {
     if (handsFree) void voice.start('handsfree'); else if (voice.mode === 'handsfree') voice.stop();
   }
   const problems = Object.entries(state.configErrors);
-  $('#alerts').replaceChildren(...problems.map(([name, text]) => h('p', { class: 'problem' }, `config/${name}.json มีปัญหา ใช้ค่าตัวอย่างไปก่อน: ${text}`)));
+  $('#alerts').replaceChildren(...problems.map(([name, text]) => h('p', { class: 'problem' }, `config/${name}.json มีปัญหา ใช้ค่าตัวอย่างไปก่อน: ${text}`)),
+    ...(state.update ? [h('div', { class: 'row' }, h('span', { class: 'grow' }, `มีข้าวหอมรุ่น ${state.update.version}`), action('อัปเดต', () => call('installUpdate'), { class: 'primary' }))] : []));
   drawWidgets();
   refresh();
 }

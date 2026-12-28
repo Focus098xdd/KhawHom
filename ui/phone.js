@@ -16,10 +16,17 @@ const save = (patch) => {
 };
 const setVoice = (patch) => { save({ voice: { ...device.voice, ...patch } }); emit({ type: 'changed', what: 'config' }); };
 
+let update = null; // { version } once a newer one is out
+const checkUpdate = async () => {
+  update = await remote('update', { kind: 'android', version: native.version() });
+  if (update) emit({ type: 'changed', what: 'update' });
+  return update;
+};
+
 let link = null;
 function open() {
   link?.close();
-  link = device.token ? new Link({ url: device.url, token: device.token, onEvent: emit, onStatus: (status, error) => emit({ type: 'connection', status, error }) }) : null;
+  link = device.token ? new Link({ url: device.url, token: device.token, onEvent: emit, onStatus: (status, error) => { emit({ type: 'connection', status, error }); if (status === 'on') checkUpdate().catch(() => {}); } }) : null;
   link?.open();
 }
 const remote = async (name, arg) => { if (!link) throw new Error('ยังไม่ได้จับคู่กับเซิร์ฟเวอร์'); return link.call(name, arg); };
@@ -28,7 +35,7 @@ const local = {
   state: async () => {
     const server = await remote('state').catch(() => null);
     return {
-      ...server, platform: 'android', mode: overlay ? 'compact' : 'full', device: { voice: device.voice }, assistant: native.isAssistant(),
+      ...server, platform: 'android', mode: overlay ? 'compact' : 'full', device: { voice: device.voice }, assistant: native.isAssistant(), version: native.version(), update,
       connection: { status: link?.status ?? 'off', error: link?.error, url: device.url ?? '', paired: !!device.token },
     };
   },
@@ -43,6 +50,8 @@ const local = {
   toggleHandsFree: (handsFree) => setVoice({ handsFree }),
   openExcel: async () => { const { name, data } = await remote('excel'); native.openFile(name, data); },
   openPage: (id) => { if (overlay) native.hide(); native.openPage(pageUrl(device.url, id)); },
+  checkUpdate,
+  installUpdate: async () => { const { url, sha256 } = await remote('updateFile', 'android'); native.installUpdate(url, sha256); },
   assistantSettings: () => native.assistantSettings(),
 };
 

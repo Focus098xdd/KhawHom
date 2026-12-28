@@ -47,7 +47,8 @@ export const SCHEMAS = {
   }),
   briefing: obj({
     enabled: bool,
-    guild_id: snowflake, voice_channel_id: snowflake, text_channel_id: snowflake,
+    client_id: snowflake, on_join: { enum: ['off', 'daily', 'always'] },
+    guild_id: snowflake, text_channel_id: snowflake,
     allowed_user_ids: { type: 'array', items: { ...snowflake, minLength: 17 } },
     schedule: obj({ enabled: bool, time: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }, days: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } } }),
     market_symbols: { type: 'array', maxItems: 20, items: str },
@@ -89,6 +90,13 @@ export function validateConfig(name, value) {
   return problems;
 }
 
+// Files from 0.3 and older: the bot no longer joins a voice channel.
+function upgrade(name, value) {
+  if (name !== 'briefing' || !value) return value;
+  const { voice_channel_id: _, ...rest } = value;
+  return { client_id: '', on_join: 'daily', ...rest };
+}
+
 export class ConfigStore {
   constructor(dir, exampleDir = dir) {
     Object.assign(this, { dir, exampleDir, values: {}, errors: {} });
@@ -104,7 +112,7 @@ export class ConfigStore {
     if (!fs.existsSync(this.file(name))) atomicWrite(this.file(name), example);
     delete this.errors[name];
     try {
-      const value = JSON.parse(readText(this.file(name)));
+      const value = upgrade(name, JSON.parse(readText(this.file(name))));
       const problems = validateConfig(name, value);
       if (problems.length) throw new Error(problems.join('; '));
       this.values[name] = value;
@@ -117,6 +125,7 @@ export class ConfigStore {
 
   save(name, value) {
     if (!SCHEMAS[name]) throw new Error(`ไม่มี config ชื่อ ${name}`);
+    value = upgrade(name, value);
     const problems = validateConfig(name, value);
     if (problems.length) throw new Error(problems.join('\n'));
     atomicWrite(this.file(name), `${JSON.stringify(value, null, 2)}\n`, { backup: true });

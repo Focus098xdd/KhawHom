@@ -67,12 +67,13 @@ export class Assistant {
     this.history = []; // one array of messages per turn, so trimming never splits a tool call from its result
     this.turn = 0;
     this.running = Promise.resolve();
+    this.active = new Set(); // turns running or waiting
   }
 
   /** The conversation so far, for a screen that opens in the middle of it. */
   turns() { return this.history.map((messages) => ({ user: messages[0].content, reply: messages.filter((m) => m.role === 'assistant' && m.content).map((m) => m.content).join('\n') })); }
 
-  abort() { this.current?.abort(new DOMException('interrupted', 'AbortError')); }
+  abort() { for (const c of this.active) c.abort(new DOMException('interrupted', 'AbortError')); }
 
   systemPrompt(spoken) {
     const { assistant } = this.getConfig();
@@ -101,14 +102,21 @@ export class Assistant {
   // The interrupted turn must finish saving its history before the next one reads it.
   send(text, { spoken = false } = {}) {
     this.abort();
+    return this.#queue(text, spoken);
+  }
+
+  /** Reads out something written elsewhere once the current answer is done. It is a normal turn: it can be stopped and asked about. */
+  say(title, write) { return this.#queue(title, true, write); }
+
+  #queue(text, spoken, write) {
     const controller = new AbortController();
-    this.current = controller;
-    const result = this.running.then(() => this.#run(text, spoken, controller));
+    this.active.add(controller);
+    const result = this.running.then(() => this.#run(text, spoken, controller, write)).finally(() => this.active.delete(controller));
     this.running = result.catch(() => {});
     return result;
   }
 
-  async #run(text, spoken, controller) {
+  async #run(text, spoken, controller, write) {
     const { signal } = controller;
     const turn = ++this.turn;
     const emit = (type, data) => this.emit({ type, turn, ...data });
@@ -144,6 +152,13 @@ export class Assistant {
       const reset = () => { partial = ''; emit('reset'); if (spoken) newSpeaker(); };
       const mustChoose = mayBeTransaction(text) && this.tools.schemas().some((t) => t.function.name === 'add_transaction');
       for (let round = 0; ; round++) {
+        if (write) {
+          answer = await write(signal);
+          acted = true; // news may well say that something "was recorded"
+          emit('delta', { text: answer.content });
+          speaker.push(answer.content);
+          break;
+        }
         const ask = (forced) => this.llm.chat({
           task: round === 0 ? 'chat' : 'tools',
           messages: [{ role: 'system', content: this.systemPrompt(spoken) }, ...this.history.flat(), ...messages],
@@ -219,7 +234,6 @@ export class Assistant {
       return null;
     } finally {
       if (this.live?.turn === turn) this.live = null;
-      if (this.current === controller) this.current = null;
     }
   }
 

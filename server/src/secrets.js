@@ -1,6 +1,6 @@
 import { atomicWrite, readText } from './files.js';
 
-export const SECRET_NAMES = ['GROQ_API_KEY', 'OPENROUTER_API_KEY', 'DISCORD_BOT_TOKEN', 'MQTT_PASSWORD'];
+export const SECRET_NAMES = ['GROQ_API_KEY', 'OPENROUTER_API_KEY', 'DISCORD_BOT_TOKEN', 'DISCORD_CLIENT_SECRET', 'MQTT_PASSWORD', 'GITHUB_TOKEN'];
 const FROM_ENV = /_(KEY|TOKEN|PASSWORD|SECRET)$/; // the rest of the environment is not ours to list
 
 // Order: keys saved in an app -> environment (.env). Saved keys sit in one file only the server's user can read, like .env itself.

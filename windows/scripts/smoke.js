@@ -308,6 +308,22 @@ export async function run({ app, getWindow, showWindow, hideWindow, local, remot
     if ((await state()).skills.find((s) => s.name === 'dinner')?.body !== 'เสนอสองเมนู') throw new Error('ไม่ถูกบันทึก');
     await until(() => js('document.body.dataset.state === "idle"'));
   });
+  await test('a briefing opens the closed window and is read out in the app', async () => {
+    const cfg = (await state()).configs.briefing;
+    await remote('saveConfig', { name: 'briefing', value: { ...cfg, market_symbols: [], news: { topics: [], limit: 1 } } });
+    showWindow('full');
+    await js('document.querySelector(\'nav [data-id="briefing"]\').click()');
+    await until(() => js('document.querySelector("#panel h2")?.textContent === "บรีฟ"'));
+    await shot('briefing');
+    if (await js('document.querySelector("#panel").scrollWidth > document.querySelector("#panel").clientWidth')) throw new Error('หน้าบรีฟล้นขอบ');
+    showWindow('compact');
+    getWindow().destroy();
+    await wait(300);
+    getLink().onEvent({ type: 'action', action: 'briefing' });
+    await until(() => getWindow()?.isVisible() && js('document.body?.dataset.state === "speaking"').catch(() => false), 30_000);
+    await js('document.querySelector("#stop").click()');
+    await until(() => js('document.body.dataset.state === "idle"'));
+  });
   await test('losing the server is shown, and it comes back with the conversation', async () => {
     showWindow('compact');
     getLink().socket.close();
