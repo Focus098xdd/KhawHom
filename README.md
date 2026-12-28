@@ -86,6 +86,8 @@ MCP servers run inside the container, which has Node.js. One that needs programs
 server/data/finance/รายรับรายจ่าย.xlsx     entries, monthly totals and spending by category
 server/data/finance/ledger.jsonl        the original record, one transaction per line
 server/data/finance/wallets.json        wallet names, which one is primary, and the balances you set
+server/data/notes/notes.json           homework and other notes
+server/data/pages/<id>.html             web pages it built
 server/data/preferences/likes.md
 server/data/memory/profile.md           facts about you, including what it learned from conversations
 server/data/conversations/YYYY-MM-DD.md daily log
@@ -100,6 +102,16 @@ Adding is immediate. Editing or deleting always asks first, shows exactly what w
 **Learning.** Ten minutes after a conversation ends, or a minute after the app starts, it reads the conversation files it has not read yet and adds lasting facts and preferences to `profile.md` and `likes.md`. It reads only what you said, skips anything that looks like a password or long number, and does not bring back what you deleted. **ความจำ > เรียนรู้ตอนนี้** does it at once.
 
 What leaves your devices: your speech, messages, `profile.md` and `likes.md` go to whichever providers are in the chains, and spoken text goes to the speech provider.
+
+## Notes and homework
+
+Say "จดการบ้านคณิต หน้า 20 ส่งวันศุกร์", then later "มีการบ้านอะไรบ้าง" or "ทำคณิตเสร็จแล้ว". Each note has a text and, if you give them, a subject and a due date. **โน้ต** lists the open ones by due date, marks what is late, and lets you add, edit and tick them off. It does not send reminders.
+
+## Web pages
+
+Ask for a diagram, table, summary or small tool ("ทำแผนภาพวงจรน้ำให้หน่อย"). The assistant writes the page, the server hosts it at once at `http://<server>:8787/p/<id>`, and a button in the answer opens it in your browser. "เปลี่ยนเป็นสีเขียว" changes it at the same address: it asks first, and keeps one older version as `.bak`. **หน้าเว็บ** lists every page with its link, and deletes them.
+
+A page needs no pairing: anyone who can reach the server and has the link can open it, so think before asking for one with private figures. The address is random and cannot be guessed. Pages run on their own: they cannot load anything from the web, send data out or remember anything between visits.
 
 ## Skills
 

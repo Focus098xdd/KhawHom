@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { Link, address, pair } from '../../ui/link.js';
+import { Link, address, pageUrl, pair } from '../../ui/link.js';
 import { start } from '../src/app.js';
 import { say, serve, sse, tempDir, toolCall } from './helpers.js';
 
@@ -18,7 +18,14 @@ async function setup(t) {
     for await (const chunk of req) body += chunk;
     if (req.url.endsWith('/transcriptions')) { res.end('{"text":"สวัสดี"}'); return; }
     if (req.url.endsWith('/speech')) { res.end('RIFF'); return; }
-    const last = JSON.parse(body).messages.at(-1);
+    const { messages } = JSON.parse(body);
+    const last = messages.at(-1);
+    if (messages[0].content.startsWith('คุณเขียนหน้าเว็บ')) {
+      sse(res, say(last.content.includes('พัง') ? '<!doctype html><p>ครึ่ง' : `\`\`\`html\n<!doctype html><title>x</title><p>${last.content.startsWith('แก้') ? 'ใหม่' : 'เดิม'}</p></html>\n\`\`\``), say('', 'stop'), '[DONE]');
+      return;
+    }
+    if (last.role === 'user' && last.content.startsWith('ทำแผนภาพ')) { sse(res, toolCall('build_page', JSON.stringify({ title: 'วงจรน้ำ', request: last.content })), '[DONE]'); return; }
+    if (last.role === 'user' && last.content.startsWith('แก้แผนภาพ')) { sse(res, toolCall('edit_page', JSON.stringify({ title: 'วงจร', change: 'ใหม่' })), '[DONE]'); return; }
     if (last.role === 'user' && last.content.includes('ข้าวมันไก่')) sse(res, toolCall('add_transaction', '{"type":"expense","amount":60,"category":"อาหาร"}'), '[DONE]');
     else if (last.role === 'user' && last.content.startsWith('ลบ ')) sse(res, toolCall('delete_transaction', JSON.stringify({ id: last.content.slice(3) })), '[DONE]');
     else sse(res, say('สวัสดีค่ะ'), say('', 'stop'), '[DONE]');
@@ -148,4 +155,40 @@ test('an older app hands over its data once, and only files that belong', async 
   assert.ok(!JSON.stringify(state).includes('gsk_moved_value'));
   await assert.rejects(move({}), /มีข้อมูลอยู่แล้ว/);
   assert.ok(fs.existsSync(path.join(data, 'finance/รายรับรายจ่าย.xlsx')));
+});
+
+test('a page the assistant builds is hosted at once, locked down, editable at the same address and gone when deleted', async (t) => {
+  const { device, url, data } = await setup(t);
+  const [phone, pc] = [await device('phone'), await device('pc', 'windows')];
+  await phone.link.call('send', 'ทำแผนภาพวงจรน้ำ');
+  const { id, title } = await until(() => phone.seen('page'));
+  assert.equal(title, 'วงจรน้ำ');
+  assert.ok(!pc.seen('page'));
+  const address = pageUrl(url, id);
+  assert.equal(address, `http://${url}/p/${id}`);
+  const res = await fetch(address);
+  assert.equal(await res.text(), '<!doctype html><title>x</title><p>เดิม</p></html>');
+  const policy = res.headers.get('content-security-policy');
+  assert.match(policy, /^sandbox allow-scripts; default-src 'none'/);
+  assert.doesNotMatch(policy, /allow-same-origin|connect-src/);
+
+  await until(() => phone.seen('done'));
+  await phone.link.call('send', 'แก้แผนภาพ');
+  const ask = await until(() => phone.seen('confirm'));
+  assert.equal(ask.preview, 'วงจรน้ำ\n→ ใหม่');
+  await phone.link.call('confirm', { id: ask.id, ok: true });
+  await until(() => phone.events.filter((e) => e.type === 'page').length === 2);
+  assert.match(await (await fetch(address)).text(), /ใหม่/);
+  assert.match(fs.readFileSync(path.join(data, `pages/${id}.html.bak`), 'utf8'), /เดิม/);
+
+  await until(() => phone.events.filter((e) => e.type === 'done').length === 2);
+  await phone.link.call('send', 'ทำแผนภาพพัง');
+  await until(() => phone.events.filter((e) => e.type === 'done').length === 3);
+  assert.equal((await pc.link.call('pages')).length, 1, 'half a page is not saved');
+
+  for (const other of ['/p/', '/p/../secrets.json', '/p/%2e%2e%2fsecrets', '/p/pages.json', `/p/${'a'.repeat(16)}`, '/devices.json']) assert.equal((await fetch(`http://${url}${other}`)).status, 404, other);
+  assert.equal((await fetch(address, { method: 'POST' })).status, 404);
+  await pc.link.call('deletePage', id);
+  assert.equal((await fetch(address)).status, 404);
+  assert.deepEqual(fs.readdirSync(path.join(data, 'pages')), ['pages.json']);
 });

@@ -33,6 +33,11 @@ const server = http.createServer(async (req, res) => {
   if (messages[0].content.startsWith('ออกแบบหรือปรับปรุงสกิล')) {
     send({ content: JSON.stringify({ name: 'dinner', description: 'คิดเมนูเย็น', instructions: last.content.includes('คำแนะนำ') ? 'เสนอสองเมนู' : 'เสนอหลายเมนูจากของที่มี', example: 'เย็นนี้กินอะไรดี' }) });
     send({}, 'stop');
+  } else if (messages[0].content.startsWith('คุณเขียนหน้าเว็บ')) {
+    send({ content: '<!doctype html><title>x</title><p>แผนภาพ</p></html>' });
+    send({}, 'stop');
+  } else if (last.role === 'user' && last.content.includes('แผนภาพ')) {
+    send({ tool_calls: [{ index: 0, id: 'c1', function: { name: 'build_page', arguments: JSON.stringify({ title: 'วงจรน้ำ', request: last.content }) } }] }, 'tool_calls');
   } else if (last.role === 'user' && last.content.includes('ข้าวมันไก่')) {
     send({ tool_calls: [{ index: 0, id: 'c1', function: { name: 'add_transaction', arguments: JSON.stringify({ type: 'expense', amount: 60, category: 'อาหาร', note: 'ข้าวมันไก่' }) } }] }, 'tool_calls');
   } else if (last.role === 'user' && last.content.startsWith('ลบ ')) {

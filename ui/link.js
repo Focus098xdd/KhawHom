@@ -15,6 +15,9 @@ export function address(text) {
   return `${secure ? 'wss' : 'ws'}://${url.hostname}${port ? `:${port}` : ''}/ws`;
 }
 
+/** Where a page the assistant built opens in a browser. */
+export const pageUrl = (server, id) => address(server).replace(/^ws/, 'http').replace(/ws$/, `p/${id}`);
+
 /** Trades a pairing code for this device's own token. */
 export function pair({ url, code, name, platform }) {
   return new Promise((resolve, reject) => {

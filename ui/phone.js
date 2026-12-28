@@ -1,5 +1,5 @@
 // What the Windows app's main process does for the page, done here for Android. `Android` is the native side (Bridge.kt).
-import { Link, pair } from './link.js';
+import { Link, pageUrl, pair } from './link.js';
 
 const native = window.Android;
 const overlay = location.search === '?overlay';
@@ -42,6 +42,7 @@ const local = {
   setVoice,
   toggleHandsFree: (handsFree) => setVoice({ handsFree }),
   openExcel: async () => { const { name, data } = await remote('excel'); native.openFile(name, data); },
+  openPage: (id) => { if (overlay) native.hide(); native.openPage(pageUrl(device.url, id)); },
   assistantSettings: () => native.assistantSettings(),
 };
 

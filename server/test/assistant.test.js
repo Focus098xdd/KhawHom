@@ -96,6 +96,14 @@ test('an entry goes to the primary wallet unless another is named, and the reply
   assert.doesNotMatch(requests[0].messages[0].content, /5000/);
 });
 
+test('a plain note is confirmed from what was saved, and the model is told the coming weekdays', async (t) => {
+  const { assistant, requests } = setup(t, [{ toolCalls: [call('add_note', { text: 'อ่านบทแรก', subject: 'อังกฤษ', due: '2027-01-01' })] }]);
+  assert.equal((await assistant.send('จดการบ้านอังกฤษ อ่านบทแรก ส่งวันศุกร์')).text, 'จดแล้วค่ะ อังกฤษ อ่านบทแรก กำหนดวันศุกร์ที่ 2027-01-01');
+  assert.equal(requests[0].toolChoice, 'required');
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  assert.ok(requests[0].messages[0].content.includes(`${tomorrow.toLocaleDateString('th-TH', { weekday: 'short' })} ${tomorrow.toLocaleDateString('sv-SE')}`));
+});
+
 test('when the reply fails after saving, the user is told it was saved, not shown an error', async (t) => {
   const { assistant, events } = setup(t, [{ toolCalls: [call('add_transaction', { type: 'income', amount: 60, category: 'รายได้' })] }, () => { throw new Error('HTTP 429'); }]);
   assert.match((await assistant.send('ได้ตัง 60 เดือนนี้เหลือเท่าไร')).text, /^จดแล้วค่ะ ได้ 60 บาท รายได้ เข้าเงินสด แต่/);

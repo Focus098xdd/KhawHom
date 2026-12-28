@@ -14,6 +14,7 @@ const FILES = {
   topics: 'conversations/frequent-topics.md',
   ledger: 'finance/ledger.jsonl',
   wallets: 'finance/wallets.json',
+  notes: 'notes/notes.json',
 };
 const WALLETS = { primary: '1', wallets: [{ id: '1', name: 'เงินสด' }, { id: '2', name: 'ธนาคาร' }] };
 const SEED = {
@@ -22,6 +23,7 @@ const SEED = {
   topics: '# หัวข้อที่คุยบ่อย\n\nข้าวหอมนับให้อัตโนมัติหลังจบบทสนทนา\n\n',
   ledger: '',
   wallets: `${JSON.stringify(WALLETS, null, 2)}\n`,
+  notes: '[]\n',
 };
 const TOPIC = /^- (.+) \((\d+) ครั้ง, ล่าสุด (\d{4}-\d{2}-\d{2})\)$/;
 
@@ -188,6 +190,50 @@ export class DataStore {
     } catch (err) { this.excelError = err.message; }
   }
 
+  // --- notes: homework and other things to do --------------------------------------------------------------------
+
+  // A damaged file throws instead of counting as empty, or the next note would overwrite the rest.
+  #notes() {
+    try { return JSON.parse(this.text('notes')); } catch { throw new Error('notes/notes.json มีปัญหา แก้ไฟล์ก่อน'); }
+  }
+
+  #saveNotes(list) { atomicWrite(this.file('notes'), `${JSON.stringify(list, null, 2)}\n`, { backup: true }); }
+
+  /** Open ones first, the nearest due date on top, then the finished ones. `day` and `daysLeft` are worked out here because models get them wrong. */
+  notes() {
+    const today = Date.parse(localDate());
+    return this.#notes()
+      .map((n) => ({ ...n, ...(n.due && { day: new Date(n.due).toLocaleDateString('th-TH', { weekday: 'long', timeZone: 'UTC' }), daysLeft: (Date.parse(n.due) - today) / 86_400_000 }) }))
+      .sort((a, b) => a.done - b.done || (a.due ?? '9').localeCompare(b.due ?? '9') || b.createdAt.localeCompare(a.createdAt));
+  }
+
+  note(id) {
+    const note = this.notes().find((n) => n.id === id);
+    if (!note) throw new Error(`ไม่พบโน้ต ${id}`);
+    return note;
+  }
+
+  addNote({ text, subject, due }) {
+    const note = { id: randomUUID().slice(0, 8), ...cleanNote({ text, subject: subject ?? '', due: due ?? null }), done: false, createdAt: new Date().toISOString() };
+    const list = this.#notes();
+    const same = list.find((n) => !n.done && n.text === note.text && n.subject === note.subject && n.due === note.due); // said twice, or a retry
+    if (!same) this.#saveNotes([...list, note]);
+    return this.note((same ?? note).id);
+  }
+
+  updateNote({ id, ...change }) {
+    this.note(id);
+    const next = cleanNote(change);
+    this.#saveNotes(this.#notes().map((n) => (n.id === id ? { ...n, ...next } : n)));
+    return this.note(id);
+  }
+
+  deleteNote(id) {
+    const note = this.note(id);
+    this.#saveNotes(this.#notes().filter((n) => n.id !== id));
+    return note;
+  }
+
   // --- markdown bullet lists (profile, likes) -----------------------------------------------------------------
 
   addPreference(kind, text) { return this.#addBullet('likes', PREFERENCE_SECTIONS[kind], text); }
@@ -289,6 +335,12 @@ export class DataStore {
 
 // Entries from before there were wallets belong to the first one, whichever is primary now.
 const walletOf = (entry, wallets) => wallets.find((w) => w.id === entry.wallet) ?? wallets[0];
+
+// Only the fields that were given.
+function cleanNote({ text, subject, due, done }) {
+  if (due) assertDate(due);
+  return { ...(text !== undefined && { text: oneLine(text, 500) }), ...(subject !== undefined && { subject: oneLine(subject, 60, true) }), ...(due !== undefined && { due: due || null }), ...(done !== undefined && { done: done === true }) };
+}
 
 function oneLine(text, max, allowEmpty = false) {
   const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);

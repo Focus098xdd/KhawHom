@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, Tray, dialog, globalShortcut, ipcMain, net, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron';
-import { Link, pair } from '../../ui/link.js';
+import { Link, pageUrl, pair } from '../../ui/link.js';
 import { ConfigStore } from './config.js';
 import { atomicWrite, readText } from './files.js';
 import { HookDaemon } from './hook.js';
@@ -205,6 +205,10 @@ async function start() {
       fs.writeFileSync(file, Buffer.from(data, 'base64'));
       const problem = await shell.openPath(file);
       if (problem) throw new Error(`เปิดไฟล์ไม่ได้ เครื่องนี้อาจยังไม่มีโปรแกรมที่เปิด .xlsx (${problem})`);
+    },
+    openPage: (id) => {
+      if (!/^[\w-]+$/.test(id)) throw new Error('ลิงก์ไม่ถูกต้อง');
+      return shell.openExternal(pageUrl(getDevice().url, id));
     },
     findOldData: async () => {
       const { filePaths: [dir] } = await dialog.showOpenDialog(win, { title: 'โฟลเดอร์ของข้าวหอมรุ่นก่อน (ที่มี config อยู่ข้างใน)', properties: ['openDirectory'] });

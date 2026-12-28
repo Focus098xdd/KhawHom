@@ -134,6 +134,37 @@ export async function run({ app, getWindow, showWindow, hideWindow, local, remot
     await remote('updateWallet', { wallet: '1', primary: true });
     showWindow('compact');
   });
+  await test('homework is added, edited and ticked off on the page', async () => {
+    showWindow('full');
+    await js('document.querySelector(\'nav [data-id="notes"]\').click()');
+    const press = (label, i = 0) => js(`[...document.querySelectorAll('#panel button')].filter((b) => b.textContent === '${label}')[${i}].click()`);
+    const fill = (from, values) => js(`${JSON.stringify(values)}.forEach((v, i) => { const box = document.querySelectorAll('#panel .field input')[${from} + i]; box.value = v; box.dispatchEvent(new Event('change')); })`);
+    await until(() => js('document.querySelector("#panel h2")?.textContent === "โน้ต"'));
+    await fill(0, ['คณิต', 'หน้า 20', '2020-01-01']);
+    await press('เพิ่ม');
+    await until(() => js('document.querySelector("#panel .list .problem")?.textContent.includes("เลยกำหนด")'));
+    await press('แก้');
+    await fill(3, ['คณิต', 'หน้า 21']);
+    await press('บันทึก');
+    await until(async () => (await remote('notes'))[0].text === 'หน้า 21');
+    if (await js('document.querySelector("#panel").scrollWidth > document.querySelector("#panel").clientWidth')) throw new Error('หน้าโน้ตล้นขอบ');
+    await shot('2-notes');
+    await until(() => js('document.querySelector("#panel li .grow")?.textContent.startsWith("หน้า 21")'));
+    await js('document.querySelector("#panel input[type=checkbox]").click()');
+    await until(() => js('document.querySelector("#panel summary")?.textContent === "เสร็จแล้ว 1"'));
+    if (!(await remote('notes'))[0].done) throw new Error('ไม่ได้ติ๊ก');
+    showWindow('compact');
+  });
+  await test('asking for a diagram hosts a page and offers a button to open it', async () => {
+    await until(() => js('document.body.dataset.state === "idle"'));
+    await remote('send', 'ทำแผนภาพวงจรน้ำ');
+    await until(() => js('[...document.querySelectorAll(".turn:last-child button")].some((b) => b.textContent === "เปิด วงจรน้ำ")'));
+    await until(() => js('document.body.dataset.state === "idle"'));
+    const [{ id }] = await remote('pages');
+    const page = await fetch(`http://${process.env.KHAWHOM_SERVER}/p/${id}`);
+    if (!page.ok || !(await page.text()).includes('แผนภาพ')) throw new Error(`HTTP ${page.status}`);
+    await shot('2-page-button');
+  });
   await test('widgets: live MQTT on top of the overlay, one added by hand from an API, a column beside the chat', async () => {
     await until(() => js('document.querySelector(".widget > div")?.shadowRoot.querySelector("b")?.textContent === "27.4 °C"'));
     await until(() => js('[...document.querySelectorAll(".widget > div")].some((w) => w.shadowRoot.querySelector("svg.chart"))'));
@@ -251,7 +282,7 @@ export async function run({ app, getWindow, showWindow, hideWindow, local, remot
     if (!(await js('[...document.querySelectorAll("nav button, button.icon")].every((b) => !b.checkVisibility() || b.querySelector("svg")?.getBBox().width > 0)'))) throw new Error('ไอคอนหาย');
     await shot('5-chat');
     if (!(await js('document.fonts.check("14px Plex Thai", "ก")'))) throw new Error('ฟอนต์ไม่โหลด');
-    for (const id of ['sound', 'finance', 'memory', 'widgets', 'skills', 'tools', 'briefing', 'shortcuts', 'devices', 'settings']) {
+    for (const id of ['sound', 'finance', 'notes', 'pages', 'memory', 'widgets', 'skills', 'tools', 'briefing', 'shortcuts', 'devices', 'settings']) {
       await js(`document.querySelector('nav [data-id="${id}"]').click()`);
       await until(() => js(`document.querySelector('nav [data-id="${id}"]').getAttribute('aria-current') === 'page' && document.querySelector('#panel h2')?.textContent === document.querySelector('nav [data-id="${id}"]').textContent`));
       await shot(`5-${id}`);

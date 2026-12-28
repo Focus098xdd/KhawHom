@@ -87,10 +87,12 @@ const params = (properties, required = []) => ({ type: 'object', properties, req
 const s = (description, extra) => ({ type: 'string', description, ...extra });
 const date = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 
+const noteFields = { text: s('สิ่งที่ต้องทำหรือจำ สั้นแต่ครบ เช่น แบบฝึกหัดหน้า 20 ข้อ 1-5'), subject: s('วิชาหรือหมวดสั้น ๆ เช่น คณิต'), due: { ...date, description: 'วันส่งหรือกำหนด ใส่เฉพาะเมื่อผู้ใช้บอก' } };
+const noteLine = (n) => [n.subject, n.text, n.due && `กำหนด ${n.due}`].filter(Boolean).join(' / ');
 const walletSummary = (store) => store.wallets().map(({ name, primary, balance }) => ({ name, primary, balance }));
 
 /** @param getStore a getter, because the user can move the data folder while the app runs */
-export function internalTools({ getStore, sources, startBriefing }) {
+export function internalTools({ getStore, sources, startBriefing, pages }) {
   return [
     {
       name: 'add_transaction', permission: 'allow',
@@ -120,6 +122,44 @@ export function internalTools({ getStore, sources, startBriefing }) {
       parameters: params({ id: s('id 8 ตัว') }, ['id']),
       preview: (a) => { const e = getStore().transaction(a.id); return `${e.date} ${e.type === 'income' ? 'รับ' : 'จ่าย'} ${e.amount} บาท ${e.category} ${e.note}`.trim() + ` (${e.wallet})`; },
       run: (a) => ({ deleted: getStore().deleteTransaction(a.id) }),
+    },
+    {
+      name: 'add_note', permission: 'allow',
+      description: 'จดการบ้าน งาน นัด หรือเรื่องที่ต้องทำหนึ่งเรื่อง ไม่ใช่เรื่องเงิน',
+      parameters: params(noteFields, ['text']),
+      run: (a) => getStore().addNote(a),
+    },
+    {
+      name: 'list_notes', permission: 'allow',
+      description: 'ดูการบ้านและโน้ต ใช้ก่อนตอบว่ามีการบ้านหรืองานอะไรค้าง daysLeft ติดลบ = เลยกำหนด',
+      parameters: params({ done: { type: 'boolean', description: 'true = ดูอันที่เสร็จแล้ว' } }),
+      run: ({ done = false }) => getStore().notes().filter((n) => n.done === done).map(({ createdAt, done: _, ...n }) => n),
+    },
+    {
+      name: 'finish_note', permission: 'allow',
+      description: 'ติ๊กว่าโน้ตเสร็จแล้ว หรือยังไม่เสร็จ (done false) ใช้ id จาก list_notes',
+      parameters: params({ id: s('id 8 ตัว'), done: { type: 'boolean' } }, ['id']),
+      run: ({ id, done = true }) => getStore().updateNote({ id, done }),
+    },
+    {
+      name: 'edit_note', destructive: true,
+      description: 'แก้โน้ตด้วย id จาก list_notes ใส่เฉพาะที่เปลี่ยน ใส่แค่ id = ลบ',
+      parameters: params({ id: s('id 8 ตัว'), ...Object.fromEntries(Object.entries(noteFields).map(([k, { description, ...rest }]) => [k, rest])) }, ['id']),
+      preview: ({ id, ...change }) => { const old = getStore().note(id); return Object.keys(change).length ? `${noteLine(old)}\n→ ${noteLine({ ...old, ...change })}` : `ลบ: ${noteLine(old)}`; },
+      run: ({ id, ...change }) => (Object.keys(change).length ? getStore().updateNote({ id, ...change }) : { deleted: getStore().deleteNote(id) }),
+    },
+    {
+      name: 'build_page', permission: 'allow',
+      description: 'สร้างหน้าเว็บแล้วเปิดให้ดูผ่านลิงก์ทันที ใช้เมื่อผู้ใช้ขอแผนภาพ แผนผัง ตาราง สรุป เครื่องมือเล็ก ๆ หรือหน้าเว็บ แอปแสดงปุ่มเปิดให้เอง บอกแค่ว่าเสร็จแล้ว',
+      parameters: params({ title: s('ชื่อสั้น', { minLength: 1, maxLength: 80 }), request: s('สิ่งที่ต้องอยู่ในหน้า ใส่เนื้อหา ข้อมูล และตัวเลขให้ครบ เพราะคนเขียนหน้าไม่เห็นบทสนทนานี้', { maxLength: 12000 }) }, ['title', 'request']),
+      run: async (a, { signal }) => ({ built: (await pages.build(a, signal)).title }),
+    },
+    {
+      name: 'edit_page', // asks first unless the user allows it: only one older version is kept
+      description: 'แก้หน้าเว็บที่เคยสร้าง ลิงก์เดิม',
+      parameters: params({ title: s('ชื่อหน้าเดิม'), change: s('สิ่งที่ต้องแก้ พร้อมข้อมูลที่ต้องใช้', { maxLength: 12000 }) }, ['title', 'change']),
+      preview: (a) => `${pages.find(a.title).title}\n→ ${a.change}`,
+      run: async (a, { signal }) => ({ changed: (await pages.edit(a, signal)).title }),
     },
     {
       name: 'add_preference', permission: 'allow',

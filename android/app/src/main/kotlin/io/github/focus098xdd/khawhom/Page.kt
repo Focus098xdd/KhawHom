@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
@@ -99,6 +100,8 @@ class Page(context: Context, query: String, private val screen: Screen) : WebVie
         @JavascriptInterface fun hide() { post { screen.hide() } }
         @JavascriptInterface fun openApp() { post { screen.hide(); open(Intent(context, MainActivity::class.java)) } }
         @JavascriptInterface fun assistantSettings() { post { open(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) } }
+
+        @JavascriptInterface fun openPage(url: String) { if (url.startsWith("http")) post { open(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 
         /** Music pauses while listening or speaking, and the screen stays on. */
         @JavascriptInterface fun busy(on: Boolean) { post { keepScreenOn = on; if (on) audio.requestAudioFocus(focus) else audio.abandonAudioFocusRequest(focus) } }

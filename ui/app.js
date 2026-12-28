@@ -1,4 +1,4 @@
-import { $, call, h, icon } from './dom.js';
+import { $, action, call, h, icon } from './dom.js';
 import { panels } from './panels.js';
 import { Voice } from './voice.js';
 import { drawTiles } from './widgets.js';
@@ -165,6 +165,7 @@ const events = {
     turnEl.append(h('details', {}, h('summary', {}, isFallback ? `${label} (ตัวสำรอง)` : label), why.map((text) => h('p', {}, text))));
   },
   done: () => { phase = 'idle'; },
+  page: ({ id, title }) => { if (!turnEl) newTurn(''); turnEl.append(action(`เปิด ${title}`, () => call('openPage', id), { class: 'primary' })); },
   interrupted: () => { phase = 'idle'; turnEl.classList.add('stopped'); },
   notice: ({ text }) => flash(text),
   error: ({ text }) => showError(text),

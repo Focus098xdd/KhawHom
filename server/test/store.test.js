@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { localDate } from '../src/files.js';
 import zlib from 'node:zlib';
 import { DataStore } from '../src/store.js';
 import { workbook } from '../src/xlsx.js';
@@ -168,4 +169,24 @@ test('daily session log appends and topics are counted across sessions', (t) => 
   s.bumpTopics(['หุ้น', 'อาหาร'], '2026-12-26');
   s.bumpTopics(['หุ้น', 'หุ้น'], '2026-12-27');
   assert.deepEqual(s.bullets('topics').map((b) => b.text), ['หุ้น (2 ครั้ง, ล่าสุด 2026-12-27)', 'อาหาร (1 ครั้ง, ล่าสุด 2026-12-26)']);
+});
+
+test('notes: nearest due date first, said twice is saved once, and a damaged file is never overwritten', (t) => {
+  const store = new DataStore(tempDir(t));
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return localDate(d); };
+  const free = store.addNote({ text: 'ซื้อสมุด' });
+  const late = store.addNote({ text: 'รายงาน', subject: 'ไทย', due: day(-2) });
+  const soon = store.addNote({ text: 'หน้า 20', subject: 'คณิต', due: day(1) });
+  assert.equal(store.addNote({ text: ' หน้า  20 ', subject: 'คณิต', due: day(1) }).id, soon.id);
+  assert.deepEqual(store.notes().map((n) => [n.id, n.daysLeft]), [[late.id, -2], [soon.id, 1], [free.id, undefined]]);
+  assert.match(soon.day, /^วัน/);
+  store.updateNote({ id: late.id, done: true });
+  assert.equal(store.notes().at(-1).id, late.id, 'finished ones go last');
+  assert.deepEqual([store.updateNote({ id: soon.id, due: '' }).due, store.note(soon.id).text], [null, 'หน้า 20'], 'other fields stay');
+  for (const bad of [{ text: ' ' }, { text: 'x', due: '2026-02-30' }]) assert.throws(() => store.addNote(bad));
+  store.deleteNote(free.id);
+  assert.throws(() => store.deleteNote(free.id), /ไม่พบ/);
+  fs.writeFileSync(store.file('notes'), '[{"id":');
+  assert.throws(() => store.addNote({ text: 'y' }), /มีปัญหา/);
+  assert.equal(fs.readFileSync(store.file('notes'), 'utf8'), '[{"id":');
 });

@@ -1,4 +1,5 @@
 import { action, call, check, dangerous, field, group, h, input, select } from './dom.js';
+import { pageUrl } from './link.js';
 import { tile } from './widgets.js';
 
 const baht = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2 });
@@ -47,6 +48,54 @@ const finance = {
         h('thead', {}, h('tr', {}, h('th', {}, 'วันที่'), h('th', {}, 'หมวด'), h('th', {}, 'หมายเหตุ'), h('th', {}, 'กระเป๋า'), h('th', { class: 'num' }, 'บาท'), h('th', {}))),
         h('tbody', {}, q.entries.map((e) => h('tr', {}, h('td', {}, e.date), h('td', {}, e.category), h('td', {}, e.note), h('td', {}, e.wallet), h('td', { class: 'num' }, `${e.type === 'income' ? '+' : '-'}${baht(e.amount)}`),
           h('td', {}, dangerous('ลบ', async () => { await call('deleteTransaction', e.id); await again(); }))))))) : note('เดือนนี้ยังไม่มีรายการ บอกข้าวหอมว่า "จ่ายค่าข้าว 60 บาท" ก็ได้')),
+    ];
+  },
+};
+
+const notes = {
+  title: 'โน้ต', icon: 'event_note',
+  async render({ again }) {
+    const all = await call('notes');
+    const [open, done] = [all.filter((n) => !n.done), all.filter((n) => n.done)];
+    const left = ({ daysLeft: d }) => (d < 0 ? `เลยกำหนด ${-d} วัน` : ['วันนี้', 'พรุ่งนี้'][d] ?? `อีก ${d} วัน`);
+    const row = (n) => {
+      const slot = h('div', { class: 'group' });
+      const edit = () => {
+        const change = {};
+        slot.replaceChildren(h('div', { class: 'row' },
+          field('วิชาหรือหมวด', input(n.subject, (v) => { change.subject = v; }, { maxLength: 60 })),
+          field('เรื่อง', input(n.text, (v) => { change.text = v; }, { maxLength: 500 })),
+          field('กำหนด', input(n.due, (v) => { change.due = v; }, { type: 'date' }))),
+        h('div', { class: 'row' }, action('บันทึก', async () => { await call('updateNote', { id: n.id, ...change }); await again(); }, { class: 'primary' }),
+          dangerous('ลบ', async () => { await call('deleteNote', n.id); await again(); })));
+      };
+      return li(
+        h('input', { type: 'checkbox', checked: n.done, 'aria-label': `เสร็จแล้ว ${n.text}`, onchange: async (e) => { await call('updateNote', { id: n.id, done: e.target.checked }); await again(); } }),
+        grow(n.text, h('div', { class: 'note' }, [n.subject, n.due && new Date(n.due).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })].filter(Boolean).join(' · ')),
+          n.due && !n.done && h('div', { class: n.daysLeft < 0 ? 'problem' : 'note' }, left(n))),
+        action('แก้', () => { if (slot.childElementCount) slot.replaceChildren(); else edit(); }, { 'aria-label': `แก้โน้ต ${n.text}` }), slot);
+    };
+    const next = {};
+    return [
+      group('เพิ่มโน้ต', h('div', { class: 'row' },
+        field('วิชาหรือหมวด', input('', (v) => { next.subject = v; }, { maxLength: 60 })),
+        field('เรื่อง', input('', (v) => { next.text = v; }, { maxLength: 500 })),
+        field('กำหนด (ถ้ามี)', input('', (v) => { next.due = v; }, { type: 'date' }))),
+      h('div', { class: 'row' }, action('เพิ่ม', async () => { await call('addNote', next); await again(); }, { class: 'primary' }))),
+      group('ยังไม่เสร็จ', list(open.map(row), 'ไม่มีอะไรค้าง บอกข้าวหอมว่า "จดการบ้านคณิต หน้า 20 ส่งวันศุกร์" ก็ได้')),
+      done.length > 0 && group(null, h('details', {}, h('summary', {}, `เสร็จแล้ว ${done.length}`), list(done.map(row), ''))),
+    ];
+  },
+};
+
+const pages = {
+  title: 'หน้าเว็บ', icon: 'web',
+  async render({ state, again }) {
+    return [
+      group(null, list((await call('pages')).map(({ id, title, at }) => li(grow(title, h('div', { class: 'note' }, new Date(at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })), h('div', { class: 'note' }, pageUrl(state.connection.url, id))),
+        action('เปิด', () => call('openPage', id), { 'aria-label': `เปิด ${title}` }), dangerous('ลบ', async () => { await call('deletePage', id); await again(); }))), 'ยังไม่มีหน้าเว็บ'),
+      note('บอกข้าวหอมในแชต เช่น "ทำแผนภาพวงจรน้ำให้หน่อย" แล้วสั่งแก้ต่อได้'),
+      note('ใครที่ต่อถึงเซิร์ฟเวอร์และมีลิงก์จะเปิดหน้านั้นได้โดยไม่ต้องจับคู่ ลบหน้าแล้วลิงก์จะใช้ไม่ได้')),
     ];
   },
 };
@@ -365,4 +414,4 @@ const devices = {
   },
 };
 
-export const panels = { sound, finance, memory, widgets, skills, tools, briefing, shortcuts, devices, settings };
+export const panels = { sound, finance, notes, pages, memory, widgets, skills, tools, briefing, shortcuts, devices, settings };

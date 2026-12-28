@@ -13,6 +13,7 @@ import { Hub } from './hub.js';
 import { Llm } from './llm.js';
 import { createLogger } from './logger.js';
 import { McpManager } from './mcp.js';
+import { Pages } from './pages.js';
 import { ROOT } from './paths.js';
 import { Secrets } from './secrets.js';
 import { SkillManager } from './skills.js';
@@ -45,7 +46,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   // Each device has its own conversation, and answers, questions and sounds go only to the device that started them.
   const sessions = new Map();
   const current = new AsyncLocalStorage();
-  const server = http.createServer((req, res) => { res.writeHead(req.url === '/health' ? 200 : 404); res.end(req.url === '/health' ? 'ok' : ''); });
+  const server = http.createServer((req, res) => { if (pages.serve(req, res)) return; res.writeHead(req.url === '/health' ? 200 : 404); res.end(req.url === '/health' ? 'ok' : ''); });
 
   function sessionFor(id) {
     if (!sessions.has(id)) {
@@ -86,13 +87,14 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
 
   const runner = new ChainRunner({ retry: () => getApp().retry, log, onWait: ({ entry, ms }) => current.getStore()?.emit({ type: 'notice', text: `${entry.provider} ใช้ครบโควตาชั่วคราว รออีก ${Math.ceil(ms / 1000)} วินาที` }) });
   const llm = new Llm({ getConfig: getApp, secrets, runner });
+  const pages = new Pages({ dir: path.join(data, 'pages'), llm, onSaved: ({ id, title }) => current.getStore()?.emit({ type: 'page', id, title }) });
   const speech = new Speech({ getConfig: getApp, secrets, runner });
   const tools = new ToolRegistry({ getPermissions: () => getApp().permissions, confirm, log, onTrace: (trace) => current.getStore()?.emit({ type: 'trace', trace }) });
   const discord = new DiscordBot({ getConfig: () => configs.get('briefing'), secrets, log, onBriefing: () => briefing.run('discord'), onChange: changed('discord') });
   const briefing = new Briefing({ getConfig: () => configs.get('briefing'), getStore: () => store, llm, speech, tools, sources, discord, log });
   const runBriefing = (trigger) => briefing.run(trigger).then((report) => { hub.broadcast({ type: 'briefing', report }); return report; });
   tools.replaceSource('internal', internalTools({
-    getStore: () => store, sources,
+    getStore: () => store, sources, pages,
     startBriefing: () => {
       if (discord.state.status !== 'ready') throw new Error(`Discord ยังไม่พร้อม: ${discord.state.error ?? discord.state.status}`);
       void runBriefing('voice');
@@ -178,6 +180,12 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
     addTransaction: (entry) => store.addTransaction(entry),
     updateWallet: (change) => store.updateWallet(change),
     deleteTransaction: (id) => store.deleteTransaction(id),
+    notes: () => store.notes(),
+    addNote: (note) => store.addNote(note),
+    updateNote: (change) => store.updateNote(change),
+    deleteNote: (id) => store.deleteNote(id),
+    pages: () => pages.list(),
+    deletePage: (id) => pages.remove(id),
     memory: () => ({ profile: store.bullets('profile'), likes: store.bullets('likes'), topics: store.bullets('topics') }),
     addFact: (text) => store.addFact(text),
     addPreference: ({ kind, text }) => store.addPreference(kind, text),

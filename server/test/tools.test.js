@@ -130,3 +130,17 @@ test('skills improve from advice: approved every time, old text kept, scripts an
   assert.match((await registry.run('update_skill', { ...draft, name: 'no-such' })).text, /ไม่มีสกิล/);
   assert.equal(asked.length, 2, 'a missing skill is refused before asking');
 });
+
+test('homework is noted and ticked off without a prompt; changing or deleting it asks and shows what changes', async (t) => {
+  const { registry, store, asked } = setup(t);
+  const { id } = JSON.parse((await registry.run('add_note', { text: 'หน้า 20', subject: 'คณิต' })).text);
+  assert.equal(JSON.parse((await registry.run('list_notes', {})).text)[0].id, id);
+  assert.ok((await registry.run('finish_note', { id })).ok);
+  assert.equal((await registry.run('list_notes', {})).text, '[]');
+  assert.equal(asked.length, 0);
+  await registry.run('edit_note', { id, due: '2026-12-31' });
+  assert.equal(asked[0].preview, 'คณิต / หน้า 20\n→ คณิต / หน้า 20 / กำหนด 2026-12-31');
+  await registry.run('edit_note', { id });
+  assert.match(asked[1].preview, /^ลบ: คณิต/);
+  assert.equal(store.notes().length, 0);
+});
