@@ -78,7 +78,11 @@ MCP servers run inside the container, which has Node.js. One that needs programs
 
 **Fallback.** Each task (`chat`, `tools`, `briefing`, `stt`, `tts`) has its own ordered list. `tools` is used for the follow-up after a tool has run. A 429, 5xx, timeout, cut-off stream or invalid tool call is retried, then the next entry takes over and the failed one rests for a while. If nothing is left and a provider asks for 30 seconds or less, the app waits and tries once more. The line under each answer shows who replied and why. `local` is any OpenAI-compatible model server on the computer that runs Docker (Ollama's port by default); add it to a chain to use it. `mock` is a canned "I can't connect" reply.
 
-**Speech.** Groq has no Thai voice, so speech uses Microsoft Edge's free Read Aloud voices, then OpenRouter. The Edge endpoint is unofficial and can stop working, one voice at a time or all at once. The voice you pick in **เสียง** goes first in the `tts` chain and the rest stay as fallbacks. If everything in the chain fails, the other free Edge voices are tried too. For any other voice, add its name to that chain in **ตั้งค่า**.
+**Speech.** New servers speak with HeyGen's `nadine` through OpenRouter, which needs `OPENROUTER_API_KEY`; without one, or when it fails, Microsoft Edge's free Read Aloud voices take over. A server set up before this keeps its voice until you pick **Nadine** in **เสียง**. The voice you pick goes first in the `tts` chain and the rest stay as fallbacks. If everything in the chain fails, the other free Edge voices are tried too, and the answer is always shown as text. The Edge endpoint is unofficial and can stop working, one voice at a time or all at once. For any other voice, add its name to the chain in **ตั้งค่า**.
+
+OpenRouter's free models allow 20 requests a minute and 50 a day (1,000 a day once you have ever bought $10 of credits), counted together. So with a `:free` voice first, a normal answer is one request sent when the text is complete, not one per sentence, and when the day is used up HeyGen rests until it resets (07:00 in Thailand). HeyGen has no speed setting, so the speed in **เสียง** changes only the Edge voices.
+
+Each entry of the `tts` chain in `app.json` takes `model`, `voice`, `format`, `timeoutMs` and `params`, which is merged into the request. HeyGen detects the language by itself; to fix it, add `"params": { "provider": { "options": { "heygen": { "language": "th" } } } }`. Spoken questions are always answered aloud; **อ่านคำตอบออกเสียงแม้พิมพ์ถาม** (`voice.speakTyped`) does the same for typed ones.
 
 ## Your data
 
@@ -121,13 +125,15 @@ A skill is `server/data/skills/<name>/SKILL.md` with a `description`; the assist
 
 Live data on top of the overlay and in a column beside the chat in the full window. A widget reads one value, or a short list, from an MQTT topic, from any web address that answers a GET with JSON, or from the Windows PC (CPU, memory, NVIDIA graphics card, disks, network speed, battery, uptime, clock).
 
+Each device has its own widgets: what you add, reorder or delete on the PC does not change the phone, and the assistant only sees the widgets of the device you are talking to. The MQTT broker and the keys are shared. Removing a device in **อุปกรณ์** deletes its widgets. A PC reads itself; a phone reads the PC that connected last.
+
 - **Ask for one:** "ทำวิดเจ็ตอุณหภูมิกรุงเทพ". You see the address before anything is contacted, and it is saved only if the data really arrives. "เปลี่ยนเป็นกราฟ" changes it, and it can answer questions from the latest values.
 - **Make one:** **วิดเจ็ต > เพิ่มวิดเจ็ต**. **ลองดึงข้อมูล** shows the raw answer, so you can pick the path, such as `current.temperature_2m` or `items.0.price`.
 - **Your own look:** each widget can have its own HTML and CSS, by hand or by asking ("ทำวิดเจ็ต CPU เป็นวงกลม"). Fill in data with `{{value}}`, `{{unit}}`, `{{title}}`, `{{time}}` or any path such as `{{daily.0.high}}`. In CSS, `:host` is the whole card, and `var(--value)` and `var(--percent)` follow the data. Scripts, links, buttons and pictures from the web are removed, and the CSS cannot reach outside its own widget.
 - **MQTT:** set the broker on the same page (`mqtt://`, `mqtts://`, `ws://` or `wss://`), and its password as `MQTT_PASSWORD` in **ตั้งค่า > คีย์**. It only receives, never publishes.
 - **APIs with a key:** save the key in **ตั้งค่า > คีย์** and write `${NAME}` in the header or address. The assistant cannot add a key to a widget, and a key is dropped if it moves the widget to another site.
 
-Widgets are in `server/data/config/widgets.json`. Addresses are read every 60 seconds unless you set another interval (10 seconds at least). The PC is read more often, but only while a KhawHom window is open and the PC is connected. Values and graph history are kept in memory only.
+Widgets are in `server/data/config/widgets.json`. Addresses are read every 60 seconds unless you set another interval (10 seconds at least). `device` in that file says whose a widget is (ids are in `server/data/devices.json`); one without it goes to the first device that connects. The PC is read more often, but only while KhawHom is open on the device showing it and the PC is connected. Values and graph history are kept in memory only.
 
 ## Tool permissions
 

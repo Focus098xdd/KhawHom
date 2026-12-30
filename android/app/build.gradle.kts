@@ -7,8 +7,8 @@ android {
         applicationId = "io.github.focus098xdd.khawhom"
         minSdk = 30
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.1"
+        versionCode = 5
+        versionName = "0.4.2"
     }
     // The same screens as the Windows app.
     sourceSets["main"].assets.directories.add("../../ui")

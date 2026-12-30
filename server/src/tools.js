@@ -3,10 +3,11 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { PREFERENCE_SECTIONS } from './store.js';
 
 const MAX_RESULT = 8000;
+const about = ({ description }) => (typeof description === 'function' ? description() : description);
 
 /**
  * Every tool the model can call: internal, skill and MCP.
- * tool = { name, description, parameters, permission?: 'allow'|'ask', destructive?, preview?(args), run(args, { signal }) }
+ * tool = { name, description (text, or a function when it depends on the device asking), parameters, permission?: 'allow'|'ask', destructive?, preview?(args), run(args, { signal }) }
  * preview returns the exact data a destructive call will touch, and throws if there is nothing to touch.
  */
 export class ToolRegistry {
@@ -35,12 +36,12 @@ export class ToolRegistry {
   }
 
   list() {
-    return [...this.tools.values()].map((t) => ({ name: t.name, description: t.description, source: t.source, destructive: !!t.destructive, permission: this.permission(t) }));
+    return [...this.tools.values()].map((t) => ({ name: t.name, description: about(t), source: t.source, destructive: !!t.destructive, permission: this.permission(t) }));
   }
 
   schemas() {
     return [...this.tools.values()].filter((t) => this.permission(t) !== 'deny')
-      .map(({ name, description, parameters }) => ({ type: 'function', function: { name, description, parameters } }));
+      .map((t) => ({ type: 'function', function: { name: t.name, description: about(t), parameters: t.parameters } }));
   }
 
   validate(name, args) {

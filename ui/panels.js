@@ -416,7 +416,7 @@ const devices = {
       !windows && group('กดปุ่มเปิดเครื่องค้างเพื่อเรียก', note(state.assistant ? 'ข้าวหอมเป็นผู้ช่วยเริ่มต้นของเครื่องนี้แล้ว ถ้ากดปุ่มค้างแล้วยังไม่ขึ้น ให้ตั้งปุ่มเปิดเครื่องเป็น ผู้ช่วยดิจิทัล ในการตั้งค่าของเครื่อง' : 'เลือกข้าวหอมเป็นแอปผู้ช่วยดิจิทัลเริ่มต้นก่อน'),
         h('div', { class: 'row' }, action('เปิดหน้าเลือกผู้ช่วย', () => call('assistantSettings'), { class: state.assistant ? '' : 'primary' }))),
       group('เครื่องที่จับคู่แล้ว', list(state.devices.map((d) => li(grow(d.name, h('div', { class: 'note' }, `${{ windows: 'Windows', android: 'Android' }[d.platform]} · ${d.me ? 'เครื่องนี้' : d.online ? 'ต่ออยู่' : 'ไม่ได้ต่อ'} · จับคู่ ${new Date(d.addedAt).toLocaleDateString('th-TH')}`)),
-        !d.me && dangerous('ถอดออก', async () => { await call('removeDevice', d.id); await again(); }))), '')),
+        !d.me && dangerous('ถอดออก', async () => { await call('removeDevice', d.id); await again(); }))), ''), note('วิดเจ็ตเป็นของใครของมัน ถอดเครื่องไหนออก วิดเจ็ตของเครื่องนั้นจะถูกลบด้วย')),
       group('เพิ่มเครื่อง', note('เปิดข้าวหอมในเครื่องใหม่ ใส่ที่อยู่เซิร์ฟเวอร์กับโค้ดนี้ เครื่องที่จับคู่แล้วเห็นและแก้ข้อมูลทั้งหมดได้'),
         h('div', { class: 'row' }, action('สร้างโค้ดจับคู่', async () => { const c = await call('pairingCode'); code.replaceChildren(h('p', { class: 'code' }, `${c.slice(0, 4)} ${c.slice(4)}`), note('ใช้ได้ครั้งเดียว ภายใน 10 นาที')); })), code),
       group('รุ่นของแอป', h('div', { class: 'row' }, h('span', { class: 'grow' }, state.version), action('ตรวจหาอัปเดต', async (button) => { const found = await call('checkUpdate'); button.textContent = found ? `มีรุ่น ${found.version}` : 'เป็นรุ่นล่าสุดแล้ว'; })),

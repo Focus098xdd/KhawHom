@@ -63,26 +63,48 @@ export const topicMatches = (filter, topic) => {
   return (rest ? got.length >= want.length - 1 : got.length === want.length) && want.every((w, i) => (rest && i === want.length - 1) || w === '+' || w === got[i]);
 };
 const origin = (url) => { try { return new URL(url).origin; } catch { return null; } };
-const sourceOf = ({ url, topic, system, header, path, view, html }) => JSON.stringify([url, topic, system, header, path, view, html]);
+const sourceOf = ({ device, url, topic, system, header, path, view, html }) => JSON.stringify([device, url, topic, system, header, path, view, html]);
 const seconds = (w) => w.every ?? SYSTEM[w.system]?.every ?? DEFAULT_SECONDS;
 const describe = (w) => [w.title, w.topic ? `MQTT ${w.topic}` : `${w.system ? `คอม: ${w.system}` : w.url} ทุก ${seconds(w)} วินาที`, `แสดง ${shownPath(w) || 'ทั้งหมด'} แบบ ${w.view}${w.unit ? ` (${w.unit})` : ''}`, w.html, w.css].filter(Boolean).join('\n');
 
-/** Live data for the widgets. Values live in memory only. */
+/** Live data for the widgets. Each belongs to one device, `asking()` says which one is calling, and only the MQTT broker is shared. Values live in memory only. */
 export class Widgets {
-  constructor({ configs, secrets, registry, log, onData, onChange, readSystem = (name) => SYSTEM[name].read(), isWatched = () => true }) {
-    Object.assign(this, { readSystem, isWatched, configs, secrets, registry, log, onData, onChange, items: [], broker: { status: 'off', error: null } });
+  constructor({ configs, secrets, registry, log, onData, onChange, asking = () => undefined, readSystem = (name) => SYSTEM[name].read(), isWatched = () => true }) {
+    Object.assign(this, { asking, readSystem, isWatched, configs, secrets, registry, log, onData, onChange, items: [], broker: { status: 'off', error: null } });
   }
 
   config() { return this.configs.get('widgets'); }
 
-  snapshot() {
-    return this.items.map(({ widget, widget: { title, view, unit, topic, system, html, css }, value, fields, history, at, error }) => ({
+  /** The config as one device sees it. */
+  configFor(device = this.asking()) {
+    return { ...this.config(), widgets: this.config().widgets.filter((w) => w.device === device).map(({ device: _, ...w }) => w) };
+  }
+
+  /** The whole config after a device saves what configFor() gave it: the other devices keep theirs. */
+  merged(value, device = this.asking()) {
+    if (!Array.isArray(value?.widgets)) return value; // refused when it is saved
+    return { ...value, widgets: [...this.config().widgets.filter((w) => w.device !== device), ...value.widgets.map((w) => ({ ...w, device }))] };
+  }
+
+  /** Widgets that belong to nobody, from 0.4.1 or written by hand, go to the first device that connects. */
+  adopt(device) {
+    if (this.config().widgets.every((w) => w.device)) return;
+    try { this.#store((list) => list.map((w) => ({ device, ...w }))); } catch (err) { this.log?.warn('widget.adopt', { error: err.message }); }
+  }
+
+  /** The device is no longer paired. */
+  forget(device) {
+    if (this.config().widgets.some((w) => w.device === device)) this.#store((list) => list.filter((w) => w.device !== device));
+  }
+
+  snapshot(device = this.asking()) {
+    return this.items.filter((i) => i.widget.device === device).map(({ widget, widget: { title, view, unit, topic, system, html, css }, value, fields, history, at, error }) => ({
       title, view, unit, ...(widget.min < widget.max ? { min: widget.min, max: widget.max } : /percent$/i.test(shownPath(widget)) ? { min: 0, max: 100 } : {}), system, html, css, value, fields, history, at, error: (topic && this.broker.error) || error,
     }));
   }
 
   #changed() {
-    this.emitTimer ??= setTimeout(() => { this.emitTimer = null; this.onData?.(this.snapshot()); }, EMIT_MS);
+    this.emitTimer ??= setTimeout(() => { this.emitTimer = null; this.onData?.(); }, EMIT_MS);
   }
 
   close() {
@@ -122,7 +144,7 @@ export class Widgets {
   async #poll(item, signal) {
     try {
       // Reading the PC while nobody looks would only slow it down.
-      const data = item.widget.system && !this.isWatched() ? undefined : await this.#fetch(item.widget, signal);
+      const data = item.widget.system && !this.isWatched(item.widget.device) ? undefined : await this.#fetch(item.widget, signal);
       if (!signal.aborted && data !== undefined) this.#take(item, data);
     } catch (err) {
       if (signal.aborted) return;
@@ -134,8 +156,8 @@ export class Widgets {
     item.timer = setTimeout(() => void this.#poll(item, signal), seconds(item.widget) * 1000);
   }
 
-  async #fetch({ url, header, system }, signal) {
-    if (system) return this.readSystem(system);
+  async #fetch({ url, header, system, device }, signal) {
+    if (system) return this.readSystem(system, device);
     const target = this.secrets.expand(url);
     const [, name, value] = header ? /^([\w-]+):\s*(.+)$/.exec(this.secrets.expand(header)) : [];
     try {
@@ -218,19 +240,24 @@ export class Widgets {
   async test(widget, signal) {
     const problems = validateConfig('widgets', { ...this.config(), widgets: [widget] });
     if (problems.length) throw new Error(problems.join('\n'));
-    const got = await this.#sample(widget, signal);
+    const got = await this.#sample({ ...widget, device: this.asking() }, signal);
     if (!got) return { waiting: true };
     const sample = (typeof got.data === 'string' ? got.data : JSON.stringify(got.data, null, 1)).slice(0, SAMPLE_CHARS);
     try { return { sample, value: read(widget, got.data), fields: fieldsFor(widget, got.data) }; } catch (err) { return { sample, error: err.message }; }
   }
 
-  #find(title) { return this.config().widgets.find((w) => w.title.toLowerCase() === title.trim().toLowerCase()); }
+  #find(title) { return this.config().widgets.find((w) => w.device === this.asking() && w.title.toLowerCase() === title.trim().toLowerCase()); }
+  #existing(title) {
+    const found = this.#find(title);
+    if (!found) throw new Error(`เครื่องนี้ไม่มีวิดเจ็ตชื่อ "${title}"`);
+    return found;
+  }
 
   // Fields the model leaves out keep their old value, so "make it a chart" is a small request.
   #merge(args) {
     const old = this.#find(args.title);
     const { url, topic, system, header, ...rest } = old ?? {};
-    const next = { ...rest, ...(args.url || args.topic || args.system ? {} : { url, topic, system, header }), ...args, title: old?.title ?? args.title.trim() };
+    const next = { ...rest, ...(args.url || args.topic || args.system ? {} : { url, topic, system, header }), ...args, title: old?.title ?? args.title.trim(), device: this.asking() };
     // The model may keep a key where the user put it, but never place one or send it to another site.
     if (args.url?.includes('${') && args.url !== url) throw new Error('ใส่คีย์ใน URL เองไม่ได้ ให้ผู้ใช้ใส่ในหน้าวิดเจ็ต');
     if (header && args.url && origin(args.url) && origin(args.url) === origin(url)) next.header = header;
@@ -239,14 +266,12 @@ export class Widgets {
 
   #store(change) {
     if (this.configs.errors.widgets) throw new Error('config/widgets.json มีปัญหา แก้ไฟล์ก่อน');
-    const config = structuredClone(this.config());
-    change(config.widgets);
-    this.configs.save('widgets', config);
+    this.configs.save('widgets', { ...this.config(), widgets: change(this.config().widgets) });
     void this.reload();
   }
 
   #register() {
-    const titles = this.items.map((i) => i.widget.title);
+    const titles = () => this.configFor().widgets.map((w) => w.title).join(', ') || 'เครื่องนี้ยังไม่มี';
     const text = (description) => ({ type: 'string', description });
     this.registry?.replaceSource('widgets', [
       {
@@ -266,22 +291,23 @@ export class Widgets {
           const result = await this.test(widget, signal);
           if (result.error) throw new Error(`ยังไม่ได้บันทึก ${result.error}\nตัวอย่างข้อมูล: ${result.sample}`);
           signal?.throwIfAborted();
-          this.#store((list) => { const at = list.findIndex((w) => w.title === widget.title); if (at < 0) list.push(widget); else list[at] = widget; });
+          const old = this.#find(widget.title);
+          this.#store((list) => (old ? list.map((w) => (w === old ? widget : w)) : [...list, widget]));
           return { saved: widget.title, path: shownPath(widget), ...(widget.system && { data: result.sample }), showing: result.waiting ? 'ยังไม่มีข้อความเข้ามาที่ topic นี้' : result.value };
         },
       },
-      ...(titles.length ? [
+      ...(this.items.length ? [
         {
           name: 'read_widgets', permission: 'allow',
-          description: `อ่านค่าล่าสุดจากวิดเจ็ต: ${titles.join(', ')}`.slice(0, 400),
+          description: () => `อ่านค่าล่าสุดจากวิดเจ็ต: ${titles()}`.slice(0, 400),
           parameters: { type: 'object', properties: {}, additionalProperties: false },
           run: () => this.snapshot().map(({ title, value, unit, at, error }) => ({ title, value, unit, at: at && new Date(at).toLocaleString('sv-SE'), error: error ?? undefined })),
         },
         {
-          name: 'delete_widget', destructive: true, description: 'ลบวิดเจ็ต',
-          parameters: { type: 'object', required: ['title'], properties: { title: { enum: titles } }, additionalProperties: false },
-          preview: ({ title }) => describe(this.#find(title)),
-          run: ({ title }) => { this.#store((list) => list.splice(list.findIndex((w) => w.title === title), 1)); return { deleted: title }; },
+          name: 'delete_widget', destructive: true, description: () => `ลบวิดเจ็ต: ${titles()}`.slice(0, 400),
+          parameters: { type: 'object', required: ['title'], properties: { title: text('ชื่อวิดเจ็ต') }, additionalProperties: false },
+          preview: ({ title }) => describe(this.#existing(title)),
+          run: ({ title }) => { const old = this.#existing(title); this.#store((list) => list.filter((w) => w !== old)); return { deleted: old.title }; },
         },
       ] : []),
     ]);

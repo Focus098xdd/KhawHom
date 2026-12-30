@@ -15,6 +15,7 @@ const chain = {
   items: obj({ provider: str, model: str, voice: str, format: str, timeoutMs: num(1000, 300000), params: { type: 'object' } }, ['provider']),
 };
 
+const MAX_WIDGETS = 24; // on one device
 export const WIDGET_FIELDS = {
   title: { type: 'string', minLength: 1, maxLength: 40 },
   url: { type: 'string', pattern: '^https?://', maxLength: 2000 }, topic: { type: 'string', minLength: 1, maxLength: 200 },
@@ -60,7 +61,7 @@ export const SCHEMAS = {
   widgets: obj({
     // The password goes in the key store, so an address with one inside it is refused.
     mqtt: obj({ url: { type: 'string', pattern: '^((mqtts?|wss?)://[^@\\s]+)?$' }, username: { type: 'string' } }),
-    widgets: { type: 'array', maxItems: 24, items: obj(WIDGET_FIELDS, ['title', 'view']) },
+    widgets: { type: 'array', items: obj({ ...WIDGET_FIELDS, device: str }, ['title', 'view']) }, // device: the paired device it belongs to
   }),
 };
 
@@ -85,7 +86,9 @@ export function validateConfig(name, value) {
     if ([w.url, w.topic, w.system].filter(Boolean).length !== 1) problems.push(`"${w.title}" ต้องมี URL, topic หรือข้อมูลคอม อย่างใดอย่างหนึ่ง`);
     if (w.url && w.every < 10) problems.push(`"${w.title}" ดึงจาก URL ได้ถี่สุดทุก 10 วินาที`);
     if (w.view === 'bar' && !(w.min < w.max)) problems.push(`"${w.title}" แบบแถบต้องมีค่าต่ำสุดน้อยกว่าค่าสูงสุด`);
-    if (value.widgets.findIndex((x) => x.title.toLowerCase() === w.title.toLowerCase()) !== i) problems.push(`มีวิดเจ็ตชื่อ "${w.title}" อยู่แล้ว`);
+    const before = value.widgets.slice(0, i).filter((x) => x.device === w.device);
+    if (before.some((x) => x.title.toLowerCase() === w.title.toLowerCase())) problems.push(`มีวิดเจ็ตชื่อ "${w.title}" อยู่แล้ว`);
+    if (before.length === MAX_WIDGETS) problems.push(`เครื่องหนึ่งมีวิดเจ็ตได้ไม่เกิน ${MAX_WIDGETS} อัน`);
   });
   return problems;
 }

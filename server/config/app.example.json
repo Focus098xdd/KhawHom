@@ -29,6 +29,7 @@
       { "provider": "openrouter", "model": "openai/whisper-large-v3-turbo" }
     ],
     "tts": [
+      { "provider": "openrouter", "model": "heygen/heygen-voice-1-turbo:free", "voice": "nadine", "format": "pcm" },
       { "provider": "edge", "voice": "th-TH-PremwadeeNeural" },
       { "provider": "edge", "voice": "th-TH-NiwatNeural" },
       { "provider": "openrouter", "model": "google/gemini-3.8-flash-lite-tts", "voice": "Kore", "format": "wav" }

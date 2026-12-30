@@ -1,6 +1,6 @@
 {
   "name": "khawhom-windows",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "ข้าวหอม (KhawHom) - the Windows app",
   "private": true,
   "type": "module",

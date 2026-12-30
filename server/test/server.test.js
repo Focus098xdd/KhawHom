@@ -12,7 +12,7 @@ async function until(check, tries = 150) {
 }
 
 // A real server with a pretend model: it saves lunch, deletes when told to, and otherwise greets.
-async function setup(t) {
+async function setup(t, { widgets } = {}) {
   const model = await serve(t, async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
@@ -24,6 +24,7 @@ async function setup(t) {
       sse(res, say(last.content.includes('พัง') ? '<!doctype html><p>ครึ่ง' : `\`\`\`html\n<!doctype html><title>x</title><p>${last.content.startsWith('แก้') ? 'ใหม่' : 'เดิม'}</p></html>\n\`\`\``), say('', 'stop'), '[DONE]');
       return;
     }
+    if (last.role === 'user' && last.content.startsWith('ลบวิดเจ็ต ')) { sse(res, toolCall('delete_widget', JSON.stringify({ title: last.content.slice(10) })), '[DONE]'); return; }
     if (last.role === 'user' && last.content.startsWith('ทำแผนภาพ')) { sse(res, toolCall('build_page', JSON.stringify({ title: 'วงจรน้ำ', request: last.content })), '[DONE]'); return; }
     if (last.role === 'user' && last.content.startsWith('แก้แผนภาพ')) { sse(res, toolCall('edit_page', JSON.stringify({ title: 'วงจร', change: 'ใหม่' })), '[DONE]'); return; }
     if (last.role === 'user' && last.content.includes('ข้าวมันไก่')) sse(res, toolCall('add_transaction', '{"type":"expense","amount":60,"category":"อาหาร"}'), '[DONE]');
@@ -37,6 +38,7 @@ async function setup(t) {
   app.chains = { chat: chain, tools: chain, briefing: chain, stt: chain, tts: [{ provider: 'fake', model: 'm', voice: 'v' }] };
   fs.mkdirSync(path.join(data, 'config'));
   fs.writeFileSync(path.join(data, 'config/app.json'), JSON.stringify(app));
+  if (widgets) fs.writeFileSync(path.join(data, 'config/widgets.json'), JSON.stringify(widgets));
   const server = await start({ data, port: 0, env: {}, echo: false });
   t.after(() => server.close());
   const url = `127.0.0.1:${server.port}`;
@@ -124,6 +126,52 @@ test('a phone shows readings from the PC, and says so when the PC is off', async
   assert.equal((await phone.link.call('testWidget', w)).value, 42);
   assert.ok((await phone.link.call('testWidget', { ...w, system: 'clock' })).value);
   pc.link.close();
+});
+
+test('widgets belong to one device: another neither sees, overwrites nor deletes them, and only the broker is shared', async (t) => {
+  const { device, data } = await setup(t);
+  const file = () => JSON.parse(fs.readFileSync(path.join(data, 'config/widgets.json'), 'utf8'));
+  const clock = (title) => ({ title, system: 'clock', view: 'value' });
+  const [pc, phone] = [await device('pc', 'windows'), await device('phone')];
+  const put = (d, widgets, url = '') => d.link.call('saveConfig', { name: 'widgets', value: { mqtt: { url, username: '' }, widgets } });
+  const seenBy = async (d) => { const s = await d.link.call('state'); return [s.configs.widgets.widgets, s.widgets.map((w) => w.title)]; };
+  const about = async (d) => (await d.link.call('state')).tools.find((x) => x.name === 'read_widgets').description;
+
+  await put(pc, [clock('นาฬิกาคอม'), clock('เวลา')]);
+  assert.deepEqual(await seenBy(phone), [[], []]);
+  await put(phone, [clock('เวลา')], 'mqtt://broker.invalid');
+  assert.deepEqual(await seenBy(phone), [[clock('เวลา')], ['เวลา']], 'the same name is fine on another device');
+  assert.deepEqual(await seenBy(pc), [[clock('นาฬิกาคอม'), clock('เวลา')], ['นาฬิกาคอม', 'เวลา']]);
+  assert.equal((await pc.link.call('state')).configs.widgets.mqtt.url, 'mqtt://broker.invalid');
+  await assert.rejects(put(phone, [clock('ซ้ำ'), clock('ซ้ำ')]), /อยู่แล้ว/);
+
+  const live = (d) => d.events.findLast((e) => e.type === 'widgets')?.items.filter((w) => w.value).map((w) => w.title).join();
+  await until(() => live(pc) === 'นาฬิกาคอม,เวลา' && live(phone) === 'เวลา');
+  assert.match(await about(pc), /นาฬิกาคอม/);
+  assert.doesNotMatch(await about(phone), /นาฬิกาคอม/, 'the assistant is not told about them either');
+
+  await phone.link.call('send', 'ลบวิดเจ็ต นาฬิกาคอม');
+  await until(() => phone.seen('done') || phone.seen('error'));
+  assert.ok(!phone.seen('confirm') && file().widgets.length === 3);
+  await phone.link.call('send', 'ลบวิดเจ็ต เวลา');
+  await phone.link.call('confirm', { id: (await until(() => phone.seen('confirm'))).id, ok: true });
+  await until(() => file().widgets.length === 2);
+  assert.deepEqual((await seenBy(pc))[1], ['นาฬิกาคอม', 'เวลา']);
+
+  await put(phone, [clock('มือถือ')]);
+  await phone.link.call('removeDevice', (await pc.link.call('state')).devices.find((d) => d.me).id);
+  assert.deepEqual(file().widgets.map((w) => w.title), ['มือถือ'], 'a removed device takes its widgets along');
+});
+
+test('widgets from before they had a device go to the first one that connects, and a PC reads itself', async (t) => {
+  const old = { mqtt: { url: '', username: '' }, widgets: [{ title: 'ซีพียู', system: 'cpu', view: 'value' }] };
+  const { device } = await setup(t, { widgets: old });
+  const reads = (percent) => ({ answer: () => ({ percent }) });
+  const [first, second] = [await device('a', 'windows', reads(11)), await device('b', 'windows', reads(22))];
+  assert.deepEqual((await first.link.call('state')).configs.widgets, old);
+  assert.deepEqual((await second.link.call('state')).configs.widgets.widgets, []);
+  assert.equal((await first.link.call('testWidget', old.widgets[0])).value, 11);
+  assert.equal((await second.link.call('testWidget', old.widgets[0])).value, 22);
 });
 
 test('a dropped connection comes back by itself, and a second screen of the same device takes over', async (t) => {

@@ -34,7 +34,10 @@ export async function timedFetch(url, init, { timeoutMs, signal }) {
   keepAlive();
   try {
     const res = await fetch(url, { ...init, signal: signal ? AbortSignal.any([signal, stall.signal]) : stall.signal });
-    if (!res.ok) throw httpError(res.status, (await res.text()).slice(0, 300), res.headers.get('retry-after'));
+    if (!res.ok) {
+      const reset = Number(res.headers.get('x-ratelimit-reset')) - Date.now(); // OpenRouter's free plan names the moment instead of the wait
+      throw httpError(res.status, (await res.text()).slice(0, 300), res.headers.get('retry-after') ?? (reset > 0 ? reset / 1000 : null));
+    }
     return { res, keepAlive, done, rethrow };
   } catch (err) {
     return rethrow(err);

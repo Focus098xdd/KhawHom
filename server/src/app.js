@@ -64,7 +64,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
       const session = sessionFor(client.id);
       return current.run(session, () => handlers[name](arg, session, client));
     },
-    onOpen: () => changed('devices')(),
+    onOpen: ({ id }) => { widgets.adopt(id); changed('devices')(); },
     onClose: () => changed('devices')(),
   });
   const changed = (what) => () => hub.broadcast({ type: 'changed', what });
@@ -119,16 +119,22 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   skills.reload();
   skills.watch();
   const mcp = new McpManager({ getConfig: () => configs.get('mcp'), secrets, registry: tools, log, onChange: changed('mcp') });
-  // shortcut: one PC. With several connected, the one that connected last answers; let a widget name its PC if that ever matters.
-  const readSystem = (name) => {
+  // A PC reads itself. shortcut: a phone reads the PC that connected last; let a widget name its PC if someone has several.
+  const readSystem = (name, device) => {
     if (SYSTEM[name].read) return SYSTEM[name].read();
-    const pc = [...hub.clients.values()].findLast((c) => c.platform === 'windows');
+    const pcs = [...hub.clients.values()].filter((c) => c.platform === 'windows');
+    const pc = pcs.find((c) => c.id === device) ?? pcs.at(-1);
     if (!pc) throw new Error('คอมยังไม่ได้เปิดข้าวหอม');
     return hub.ask(pc, 'system', name);
   };
-  const widgets = new Widgets({ configs, secrets, registry: tools, log, readSystem, onData: (items) => hub.broadcast({ type: 'widgets', items }), onChange: changed('widgets'), isWatched: () => [...hub.clients.values()].some((c) => c.visible) });
+  const widgets = new Widgets({
+    configs, secrets, registry: tools, log, readSystem, onChange: changed('widgets'),
+    asking: () => current.getStore()?.id,
+    onData: () => { for (const id of hub.clients.keys()) hub.emit(id, { type: 'widgets', items: widgets.snapshot(id) }); },
+    isWatched: (id) => hub.clients.get(id)?.visible,
+  });
 
-  const save = (name, value) => { configs.save(name, value); changed('config')(); };
+  const save = (name, value) => { configs.save(name, name === 'widgets' ? widgets.merged(value) : value); changed('config')(); };
 
   // --- what a device can ask for --------------------------------------------------------------------------------
 
@@ -141,7 +147,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
 
   const handlers = {
     state: (_, session, client) => ({
-      configs: configs.values, configErrors: configs.errors,
+      configs: { ...configs.values, widgets: widgets.configFor() }, configErrors: configs.errors,
       secrets: secrets.status(), mcp: mcp.status(), tools: tools.list(), traces: tools.traces,
       skills: skills.skills.map(({ name, enabled, description, body, error, tools: t }) => ({ name, enabled, description, body, error, tools: t.map((x) => x.name) })),
       widgets: widgets.snapshot(), broker: widgets.broker, discord: discord.state,
@@ -224,7 +230,7 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
     update: (app) => releases.check(app),
     updateFile: (kind) => releases.file(kind),
     pairingCode: () => devices.newCode(),
-    removeDevice: (id) => { hub.remove(id); sessions.get(id)?.assistant.abort(); sessions.delete(id); changed('devices')(); },
+    removeDevice: (id) => { hub.remove(id); sessions.get(id)?.assistant.abort(); sessions.delete(id); widgets.forget(id); changed('devices')(); },
     importData: async ({ files, configs: old, keys }) => {
       if (store.queryLedger().count || store.bullets('profile').length || store.bullets('likes').length) throw new Error('เซิร์ฟเวอร์มีข้อมูลอยู่แล้ว ย้ายได้เฉพาะเซิร์ฟเวอร์ใหม่ จะได้ไม่ทับของเดิม');
       for (const name of Object.keys(files)) if (!IMPORTABLE.test(name)) throw new Error(`ย้าย ${name} ไม่ได้`);
