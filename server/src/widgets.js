@@ -46,7 +46,7 @@ export function read(widget, data) {
 
 // The user's own HTML names what it needs: {{value}}, or any path into the data.
 const BUILT_IN = ['value', 'unit', 'title', 'time'];
-export function fieldsFor(widget, data) {
+function fieldsFor(widget, data) {
   const names = [...new Set([...(widget.html ?? '').matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]))].filter((n) => !BUILT_IN.includes(n));
   return Object.fromEntries(names.map((name) => {
     const found = pick(data, local(widget, name));

@@ -1,4 +1,4 @@
-// What the Windows app's main process does for the page, done here for Android. `Android` is the native side (Bridge.kt).
+// What the Windows app's main process does for the page, done here for Android. `Android` is the native side (Page.kt).
 import { Link, pageUrl, pair } from './link.js';
 
 const native = window.Android;

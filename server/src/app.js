@@ -90,7 +90,8 @@ export async function start({ data, port = 8787, env = process.env, echo = true 
   const runner = new ChainRunner({ retry: () => getApp().retry, log, onWait: ({ entry, ms }) => current.getStore()?.emit({ type: 'notice', text: `${entry.provider} ใช้ครบโควตาชั่วคราว รออีก ${Math.ceil(ms / 1000)} วินาที` }) });
   const llm = new Llm({ getConfig: getApp, secrets, runner });
   const pages = new Pages({ dir: path.join(data, 'pages'), llm, onSaved: ({ id, title }) => current.getStore()?.emit({ type: 'page', id, title }) });
-  const releases = new Releases({ version: JSON.parse(readText(path.join(ROOT, 'package.json'))).version, secrets });
+  const { generation, version } = JSON.parse(readText(path.join(ROOT, 'package.json')));
+  const releases = new Releases({ version: `${generation}-${version}` });
   const speech = new Speech({ getConfig: getApp, secrets, runner });
   const tools = new ToolRegistry({ getPermissions: () => getApp().permissions, confirm, log, onTrace: (trace) => current.getStore()?.emit({ type: 'trace', trace }) });
   const discord = new DiscordBot({ getConfig: () => configs.get('briefing'), secrets, log, onBriefing: () => briefOnDevice(), onChange: changed('discord') });

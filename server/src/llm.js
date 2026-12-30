@@ -44,7 +44,7 @@ export async function timedFetch(url, init, { timeoutMs, signal }) {
   }
 }
 
-export async function* sseData(body, onChunk) {
+async function* sseData(body, onChunk) {
   const decoder = new TextDecoder();
   let buffer = '';
   for await (const chunk of body) {

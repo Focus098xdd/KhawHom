@@ -1,6 +1,7 @@
 {
   "name": "khawhom-server",
-  "version": "0.4.2",
+  "generation": "KH3",
+  "version": "0.5.0",
   "description": "ข้าวหอม (KhawHom) - the assistant and its data, shared by the Windows and Android apps",
   "private": true,
   "type": "module",

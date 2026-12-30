@@ -118,17 +118,14 @@ export class DataStore {
     return this.findWallet(id);
   }
 
+  // Read from disk every time, because the file may be edited by hand, but parsed only when it changed.
   #ledgerLines() {
-    return this.text('ledger').split(/\r?\n/).filter((l) => l.trim()).map((raw) => {
-      try {
-        const entry = JSON.parse(raw);
-        const ok = entry.id && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && ['income', 'expense'].includes(entry.type) && entry.amount > 0;
-        return { raw, entry: ok ? entry : null };
-      } catch { return { raw, entry: null }; }
-    });
+    const text = this.text('ledger');
+    if (text !== this.ledger?.text) this.ledger = { text, lines: text.split(/\r?\n/).filter((l) => l.trim()).map(parseEntry) };
+    return this.ledger.lines;
   }
 
-  // Balances stay out of this: the Discord briefing reads the result to a whole channel.
+  // Balances stay out of this: the briefing can post the result to a whole Discord channel.
   queryLedger({ from, to, month, type, category, wallet, limit = 50 } = {}) {
     if (month && !/^\d{4}-\d{2}$/.test(month)) throw new Error('month ต้องเป็น YYYY-MM');
     for (const d of [from, to]) if (d) assertDate(d);
@@ -331,6 +328,14 @@ export class DataStore {
     const list = [...counts].sort((a, b) => b[1].n - a[1].n || b[1].last.localeCompare(a[1].last)).map(([t, c]) => `- ${t} (${c.n} ครั้ง, ล่าสุด ${c.last})`);
     atomicWrite(this.file('topics'), `${rest}\n\n${list.join('\n')}\n`);
   }
+}
+
+function parseEntry(raw) {
+  try {
+    const entry = JSON.parse(raw);
+    const ok = entry.id && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && ['income', 'expense'].includes(entry.type) && entry.amount > 0;
+    return { raw, entry: ok ? entry : null };
+  } catch { return { raw, entry: null }; }
 }
 
 // Entries from before there were wallets belong to the first one, whichever is primary now.

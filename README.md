@@ -1,6 +1,6 @@
 # ข้าวหอม (KhawHom)
 
-A Thai voice assistant for Windows and Android, with one server of your own that holds the data. Double-tap Play/Pause on the PC, or hold the power button on the phone, speak, and it answers out loud. It keeps your ledger and memory in plain files, uses MCP servers and skills, and can read a daily briefing in a Discord voice channel.
+A Thai voice assistant for Windows and Android, with one server of your own that holds the data. Double-tap Play/Pause on the PC, or hold the power button on the phone, speak, and it answers out loud. It keeps your ledger and memory in plain files, uses MCP servers and skills, and can read you a briefing when you join a Discord voice channel.
 
 | Folder | What it is |
 |---|---|
@@ -160,7 +160,8 @@ The apps move to the GitHub release with the same version as the server, so upda
 
 - **Windows** downloads by itself and installs after five minutes without keyboard or mouse, or when you press **อัปเดต**. If it was installed for every Windows user, it waits for you to press.
 - **Android** shows **อัปเดต**; Android asks before installing. The first time, allow KhawHom to install apps.
-- **While this repository is private**, the server needs a GitHub token that can read it: make a fine-grained one for this repository only, with **Contents: Read-only**, and save it as `GITHUB_TOKEN` in **ตั้งค่า > คีย์**. It stays on the server.
+
+**Version numbers** look like `KH3-0.5.0`: the generation, then [Pride Versioning](https://pridever.org), `PROUD.DEFAULT.SHAME`. PROUD goes up for a release to be proud of, DEFAULT for a normal one, SHAME for fixing something embarrassing. For a new one, change `version` in `server/package.json` and `windows/package.json` and `versionName` and `versionCode` in `android/app/build.gradle.kts`, and name the release's tag exactly like the version.
 
 ## Build it yourself
 

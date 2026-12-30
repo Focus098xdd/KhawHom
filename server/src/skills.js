@@ -137,7 +137,7 @@ export class SkillManager {
 }
 
 // Arguments go in as JSON on stdin, never on a command line, so no shell quoting is involved.
-export function runScript([command, ...args], input, { cwd, signal }) {
+function runScript([command, ...args], input, { cwd, signal }) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd, signal, timeout: SCRIPT_TIMEOUT_MS, windowsHide: true, shell: false });
     const out = { stdout: '', stderr: '' };

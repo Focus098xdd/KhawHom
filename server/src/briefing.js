@@ -81,7 +81,7 @@ export class Briefing {
   }
 }
 
-export function plainScript({ market, news, ledger }) {
+function plainScript({ market, news, ledger }) {
   return [
     `สวัสดีค่ะ บรีฟประจำวันจากข้าวหอม เวลา ${localTime()} น.`,
     market.length ? `ตลาดล่าสุด ${market.map((m) => `${m.name} ${m.changePercent === null ? 'ไม่ทราบการเปลี่ยนแปลง' : `${m.changePercent < 0 ? 'ลดลง' : 'เพิ่มขึ้น'} ${Math.abs(m.changePercent)} เปอร์เซ็นต์`}`).join(' ')}` : 'วันนี้ดึงข้อมูลตลาดไม่ได้ค่ะ',

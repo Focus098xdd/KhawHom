@@ -1,6 +1,7 @@
 {
   "name": "khawhom-windows",
-  "version": "0.4.2",
+  "generation": "KH3",
+  "version": "0.5.0",
   "description": "ข้าวหอม (KhawHom) - the Windows app",
   "private": true,
   "type": "module",
@@ -54,10 +55,10 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "KhawHom-Setup-${version}.${ext}"
+      "artifactName": "KhawHom-Setup-KH3-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "KhawHom-Portable-${version}.${ext}"
+      "artifactName": "KhawHom-Portable-KH3-${version}.${ext}"
     }
   }
 }

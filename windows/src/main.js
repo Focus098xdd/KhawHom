@@ -20,6 +20,8 @@ const UI = path.join(PROJECT, 'ui'); // the same screens as the Android app
 const ORIGIN = 'kh://app';
 const ICON = path.join(import.meta.dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const COMPACT_WIDTH = 460;
+const { generation, version } = JSON.parse(readText(path.join(ROOT, 'package.json')));
+const VERSION = `${generation}-${version}`;
 
 app.setName('KhawHom');
 app.setAppUserModelId('KhawHom');
@@ -117,7 +119,11 @@ async function start() {
   let token = await loadToken();
   let link = null;
   const remote = async (name, arg) => { if (!link) throw new Error('ยังไม่ได้จับคู่กับเซิร์ฟเวอร์'); return link.call(name, arg); };
-  const tellVisible = () => { if (link?.status === 'on') link.call('visible', !!win?.isVisible()).catch(() => {}); };
+  const tellVisible = () => {
+    const on = !!win?.isVisible();
+    emit({ type: 'visible', on });
+    if (link?.status === 'on') link.call('visible', on).catch(() => {});
+  };
 
   function openLink() {
     link?.close();
@@ -183,7 +189,7 @@ async function start() {
   const checkUpdate = () => (checking ??= (async () => {
     if (!app.isPackaged) return null; // from source it is git pull
     const kind = portable ? 'portable' : 'setup';
-    const found = await remote('update', { kind, version: app.getVersion() });
+    const found = await remote('update', { kind, version: VERSION });
     if (found && found.version !== update?.version) {
       update = { ...found, file: await download(await remote('updateFile', kind), path.join(userData, 'update')) };
       log.info('update.ready', update);
@@ -210,7 +216,7 @@ async function start() {
     state: async () => {
       const server = link && await link.call('state').catch(() => null);
       return {
-        ...server, platform: 'windows', mode, device: getDevice(), discordVoice: discord.state, update: update && { version: update.version }, shortcuts: hook.status, version: app.getVersion(), oldData: findOldData(oldRoot), canFindOldData: app.isPackaged,
+        ...server, platform: 'windows', mode, device: getDevice(), discordVoice: discord.state, update: update && { version: update.version }, shortcuts: hook.status, version: VERSION, oldData: findOldData(oldRoot), canFindOldData: app.isPackaged,
         connection: { status: link?.status ?? 'off', error: link?.error, url: getDevice().url, paired: !!token },
         ...(server && { configs: { ...server.configs, shortcuts: configs.get('shortcuts') }, configErrors: { ...server.configErrors, ...configs.errors } }),
       };
@@ -224,7 +230,7 @@ async function start() {
       openLink();
     },
     disconnect: () => { fs.rmSync(tokenFile, { force: true }); token = null; discord.stop(); openLink(); rendererReady = false; win?.webContents.reload(); },
-    ready: () => { rendererReady = true; for (const e of queue.splice(0)) emit(e); },
+    ready: () => { rendererReady = true; tellVisible(); for (const e of queue.splice(0)) emit(e); },
     busy: (busy) => { voiceBusy = !!busy; if (!busy && win && !win.isVisible()) hideWindow(); },
     fit: (height) => { if (win && mode === 'compact') place(Number(height) || 0); },
     setMode: (m) => showWindow(m === 'full' ? 'full' : 'compact'),
@@ -319,7 +325,7 @@ async function start() {
   openLink();
   if (!process.argv.some((a) => ['--hidden', '--updated'].includes(a))) showWindow('compact');
   else if (getDevice().voice.handsFree) createWindow(); // hands-free listens from the hidden window
-  log.info('app.started', { version: app.getVersion(), server: getDevice().url, configErrors: configs.errors, hook: hook.status.hook });
+  log.info('app.started', { version: VERSION, server: getDevice().url, configErrors: configs.errors, hook: hook.status.hook });
 
   if (process.env.KHAWHOM_SMOKE) {
     const { run } = await import(pathToFileURL(process.env.KHAWHOM_SMOKE_SCRIPT).href);

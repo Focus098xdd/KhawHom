@@ -1,4 +1,4 @@
-// Readings from this computer, for widgets on every device. The server asks for them by name (server/src/system.js).
+// Readings from this computer, for widgets. The server asks for them by name (server/src/system.js).
 import { execFile } from 'node:child_process';
 import { statfs } from 'node:fs/promises';
 import os from 'node:os';

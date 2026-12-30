@@ -56,7 +56,7 @@ function refresh() {
   $('#send').hidden = active;
   $('#handsfree').setAttribute('aria-pressed', String(state.device.voice.handsFree));
   const busy = now !== 'idle' && now !== 'offline';
-  if (busy !== wasBusy) { wasBusy = busy; void call('busy', busy); if (busy) requestAnimationFrame(animate); }
+  if (busy !== wasBusy) { wasBusy = busy; void call('busy', busy); if (busy) startAnimation(); }
 }
 
 // The voice as moving bars: orange while you speak, white while ข้าวหอม does, small dots while it works.
@@ -67,6 +67,12 @@ const MARK_PX = 5;
 const marks = []; // newest first: { who: 'you' | 'khawhom' | 'work', level }
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let markedAt = 0;
+let animating = false;
+let shown = true; // the PC's window keeps running while hidden, for hands-free
+
+let drawn = '';
+const picture = () => marks.map(({ who, level }) => who + Math.max(3, Math.round(level * canvas.clientHeight))).join();
+const startAnimation = () => { if (!animating) { animating = true; requestAnimationFrame(animate); } };
 
 function draw(shift = 0) {
   const { width, height } = canvas;
@@ -83,15 +89,18 @@ function draw(shift = 0) {
 }
 
 function animate(time) {
-  if (['idle', 'offline'].includes(currentState())) { draw(); return; }
+  const now = currentState();
+  if (!shown || now === 'idle' || now === 'offline') { animating = false; draw(); return; }
   const who = voice.playing ? 'khawhom' : voice.mode !== 'off' ? 'you' : 'work';
   const level = voice.currentLevel();
-  if (time - markedAt >= MARK_MS) {
+  const next = time - markedAt >= MARK_MS;
+  if (next) {
     markedAt = time;
     marks.unshift({ who, level });
     marks.length = Math.min(marks.length, Math.ceil(canvas.clientWidth / MARK_PX) + 1);
   } else if (marks[0]) marks[0].level = Math.max(marks[0].level, level);
-  draw(still.matches ? 0 : (time - markedAt) / MARK_MS);
+  if (now !== 'listening') draw(still.matches ? 0 : (time - markedAt) / MARK_MS);
+  else if (next && picture() !== drawn) { drawn = picture(); draw(); } // hands-free may wait like this all day, and each redraw repaints the glass too
   requestAnimationFrame(animate);
 }
 
@@ -149,6 +158,7 @@ const events = {
     refresh();
     resumeHandsFree();
   },
+  visible: ({ on }) => { shown = on; if (on && wasBusy) startAnimation(); },
   mode: ({ mode }) => { state.mode = mode; document.body.dataset.mode = mode; if (mode === 'compact') openPanel(null); fit(); },
   heard: ({ text }) => { if (!text) { phase = 'idle'; flash('ไม่ได้ยินชัด ลองพูดอีกครั้ง'); } },
   turn: ({ turn, text, spoken }) => { liveTurn = turn; liveSpoken = spoken; resumed = false; phase = 'thinking'; newTurn(text); openPanel(null); },
@@ -214,6 +224,10 @@ async function reload() {
   if (handsFree !== before.handsFree || (handsFree && inputDevice !== before.inputDevice)) {
     if (handsFree) void voice.start('handsfree'); else if (voice.mode === 'handsfree') voice.stop();
   }
+  showState();
+}
+
+function showState() {
   const problems = Object.entries(state.configErrors);
   $('#alerts').replaceChildren(...problems.map(([name, text]) => h('p', { class: 'problem' }, `config/${name}.json มีปัญหา ใช้ค่าตัวอย่างไปก่อน: ${text}`)),
     ...(state.update ? [h('div', { class: 'row' }, h('span', { class: 'grow' }, `มีข้าวหอมรุ่น ${state.update.version}`), action('อัปเดต', () => call('installUpdate'), { class: 'primary' }))] : []));
@@ -313,7 +327,7 @@ document.body.dataset.mode = state.mode;
 document.body.dataset.platform = state.platform;
 state.confirms.forEach(confirmCard);
 openPanel(null);
-await reload();
+showState();
 drawTurns();
 if (state.device.voice.handsFree) void voice.start('handsfree');
 await call('ready');
